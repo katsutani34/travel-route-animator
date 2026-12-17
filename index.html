@@ -193,6 +193,7 @@
   }
   .stats b{display:block;font-family:var(--serif);font-size:24px;font-weight:650;color:var(--green);font-variant-numeric:tabular-nums;line-height:1}
   .stats span{font-size:9px;letter-spacing:.26em;color:var(--ink-soft);font-weight:700}
+  .stats b.prov,#outro .bp-fields .v.prov{opacity:.45}
   /* options */
   .opt details{border-bottom:1px solid var(--hair);padding:4px 0 8px}
   .opt summary{
@@ -335,55 +336,65 @@
     position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));
     color:var(--on-dark);opacity:.72;text-shadow:0 1px 8px rgba(0,0,0,.85);
   }
-  /* outro : a simple boarding ticket. Normal flow only — main block on
-     top, perforated stub strip along the bottom — so nothing can overlap
-     on a narrow portrait phone. */
+  /* outro : a compact boarding ticket, roughly half the area of the
+     earlier card, sitting in the lower third so the globe dominates.
+     Normal flow only — main block on top, perforated stub strip along
+     the bottom — so nothing can overlap on a narrow portrait phone. */
   #outro{align-items:flex-end;
-    padding:12px 12px max(19dvh,calc(150px + env(safe-area-inset-bottom)))}
+    padding:10px 10px max(18dvh,calc(142px + env(safe-area-inset-bottom)))}
   #outro .card{
-    position:relative;overflow:hidden;background:var(--paper);color:var(--ink);
-    border:1.5px solid var(--green);border-radius:8px;text-align:center;
-    box-shadow:8px 8px 0 var(--shadow);
-    width:min(560px,calc(100vw - 24px));
-    max-height:calc(100dvh - 176px);
+    position:relative;overflow:hidden;color:var(--ink);
+    /* strongly translucent paper: the finished globe + route show
+       through the ticket; blur + dark text keep it readable */
+    background:var(--paper);
+    background:color-mix(in srgb,var(--paper) 58%,transparent);
+    -webkit-backdrop-filter:blur(12px) saturate(1.15);
+            backdrop-filter:blur(12px) saturate(1.15);
+    border:1px solid color-mix(in srgb,var(--green) 40%,transparent);
+    border-radius:7px;text-align:center;
+    box-shadow:4px 4px 0 color-mix(in srgb,var(--shadow) 35%,transparent);
+    width:min(400px,80vw);
+    max-height:calc(100dvh - 168px);
     display:flex;flex-direction:column;
+    text-shadow:0 1px 7px color-mix(in srgb,var(--paper) 70%,transparent);
   }
   #outro .card>*{position:relative;z-index:1}
-  #outro .main{padding:18px 20px 14px;min-width:0}
-  #outro .bp-title{font-size:13px;font-weight:700;letter-spacing:.34em;text-indent:.34em;
+  #outro .main{padding:10px 14px 7px;min-width:0}
+  #outro .bp-title{font-size:9.5px;font-weight:700;letter-spacing:.32em;text-indent:.32em;
     color:var(--green);white-space:nowrap}
   #outro .bp-journey{font-family:var(--serif);font-weight:640;color:var(--ink);
-    font-size:clamp(24px,7vw,34px);line-height:1.15;margin-top:8px;
-    overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:2;
+    font-size:clamp(17px,4.6vw,21px);line-height:1.12;margin-top:3px;
+    overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:1;
     -webkit-box-orient:vertical;overflow:hidden}
-  #outro .bp-date{margin-top:7px;font-size:10.5px;font-weight:700;
-    letter-spacing:.3em;text-indent:.3em;color:var(--ink-soft)}
+  #outro .bp-date{margin-top:3px;font-size:9px;font-weight:700;
+    letter-spacing:.26em;text-indent:.26em;color:var(--ink-soft)}
   #outro .bp-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
-    gap:10px;border-top:1px solid var(--hair);margin-top:14px;padding-top:12px}
-  #outro .bp-fields .cap{font-size:8.5px;font-weight:700;letter-spacing:.24em;
-    text-indent:.24em;color:var(--red);white-space:nowrap}
-  #outro .bp-fields .v{font-size:clamp(14px,4.2vw,19px);font-weight:700;color:var(--ink);
-    margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap}
-  #outro .creditline{margin-top:12px}
+    gap:6px;border-top:1px solid var(--hair);margin-top:8px;padding-top:7px}
+  #outro .bp-fields .cap{font-size:7px;font-weight:700;letter-spacing:.12em;
+    text-indent:.12em;color:var(--red);white-space:nowrap}
+  #outro .bp-fields .v{font-size:clamp(11px,3.1vw,14px);font-weight:700;color:var(--ink);
+    margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em}
+  #outro .creditline{margin-top:6px;font-size:7.5px;line-height:1.35}
   #outro .stub{
     position:relative;border-top:1.5px dashed var(--hair); /* perforation */
-    padding:12px 20px 14px;
+    padding:7px 14px 8px;
   }
-  #outro .notch{position:absolute;top:-9px;width:18px;height:18px;border-radius:50%;
-    background:var(--bg);border:1.5px solid var(--green)}
-  #outro .notch.l{left:-10px}
-  #outro .notch.r{right:-10px}
-  #outro .stub-row{display:flex;align-items:center;gap:16px}
-  #outroBarcode{flex:1 1 0;min-width:0;display:flex;align-items:stretch;height:44px}
+  #outro .notch{position:absolute;top:-7px;width:13px;height:13px;border-radius:50%;
+    background:transparent;
+    border:1px solid color-mix(in srgb,var(--green) 40%,transparent)}
+  #outro .notch.l{left:-8px}
+  #outro .notch.r{right:-8px}
+  #outro .stub-row{display:flex;align-items:center;gap:12px}
+  #outroBarcode{flex:1 1 0;min-width:0;display:flex;align-items:stretch;height:22px}
   #outroBarcode i{display:block;background:var(--ink)}
   #outro .stub-meta{flex:none;text-align:right}
-  #outro .serial{font-size:10px;letter-spacing:.18em;color:var(--ink-soft);
+  #outro .serial{font-size:8.5px;letter-spacing:.14em;color:var(--ink-soft);
     font-variant-numeric:tabular-nums;white-space:nowrap}
-  #outro .admit{margin-top:5px;font-size:8px;font-weight:700;letter-spacing:.24em;
+  #outro .admit{margin-top:3px;font-size:6.5px;font-weight:700;letter-spacing:.18em;
     color:var(--red);white-space:nowrap}
-  #outroClose{position:absolute;top:4px;right:4px;z-index:2;pointer-events:auto;
-    border:0;background:var(--paper);color:var(--ink-soft);font-size:11px;font-weight:700;
-    letter-spacing:.14em;padding:6px 8px;cursor:pointer;font-family:var(--grot);border-radius:4px}
+  #outroClose{position:absolute;top:2px;right:2px;z-index:2;pointer-events:auto;
+    border:0;background:transparent;color:var(--ink-soft);font-size:10px;font-weight:700;
+    letter-spacing:.12em;padding:4px 6px;cursor:pointer;font-family:var(--grot);border-radius:4px}
   /* passport page */
   #passportView{
     position:fixed;inset:0;z-index:15;display:none;overflow-y:auto;
@@ -463,10 +474,9 @@
     .controls{width:calc(100vw - 16px)}
     #ticketBar .big{font-size:17px}
     #ticketBar{gap:8px}
-    #outro .main{padding:15px 16px 12px}
-    #outro .bp-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
-    #outro .stub{padding:11px 16px 12px}
-    #outroBarcode{height:40px}
+    #outro .main{padding:9px 12px 6px}
+    #outro .stub{padding:6px 12px 7px}
+    #outroBarcode{height:20px}
     #passportStamps{gap:20px 12px}
   }
 </style>
@@ -722,24 +732,52 @@ const MODES = {
   ferry: {label:"フェリー",     geom:"arc"},
   none:  {label:"移動手段なし", geom:"arc"}
 };
+// Sample route: the user's full journey (41 stops / 40 legs / 13 countries).
+// Coordinates are city centres (Nominatim); per-leg mode + speed as travelled.
 const SAMPLE = [
-  ["Osaka",135.5023,34.6937,"Japan","🇯🇵","plane"],
-  ["Dubai",55.2708,25.2048,"United Arab Emirates","🇦🇪","plane"],
-  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","train"],
-  ["Paris",2.3522,48.8566,"France","🇫🇷","bus"],
-  ["Mont Saint-Michel",-1.5115,48.6361,"France","🇫🇷","bus"],
-  ["Paris",2.3522,48.8566,"France","🇫🇷","train"],
-  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","plane"],
-  ["Stockholm",18.0686,59.3293,"Sweden","🇸🇪","train"],
-  ["Kiruna",20.2253,67.8558,"Sweden","🇸🇪","bus"],
-  ["Pello",23.9550,66.8020,"Finland","🇫🇮","bus"],
-  ["Rovaniemi",25.7294,66.5039,"Finland","🇫🇮","train"],
-  ["Helsinki",24.9436,60.1699,"Finland","🇫🇮","plane"],
-  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","train"],
-  ["Brussels",4.3517,50.8503,"Belgium","🇧🇪","train"],
-  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","plane"]
-].map(([name,lng,lat,country,flag,modeToNext]) =>
-  ({name,lng,lat,country,flag,modeToNext,staySec:null,comment:"",date:"",speedToNext:1}));
+  ["Osaka",135.5023,34.6937,"Japan","🇯🇵","plane",0.5],
+  ["Dubai",55.2708,25.2048,"United Arab Emirates","🇦🇪","plane",0.5],
+  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","train",0.5],
+  ["Paris",2.3522,48.8566,"France","🇫🇷","bus",0.5],
+  ["Mont Saint-Michel",-1.5115,48.6361,"France","🇫🇷","bus",0.5],
+  ["Paris",2.3522,48.8566,"France","🇫🇷","train",0.5],
+  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","plane",0.5],
+  ["Stockholm",18.0686,59.3293,"Sweden","🇸🇪","train",0.5],
+  ["Kiruna",20.2253,67.8558,"Sweden","🇸🇪","bus",0.5],
+  ["Pello",23.955,66.802,"Finland","🇫🇮","bus",0.5],
+  ["Rovaniemi",25.7294,66.5039,"Finland","🇫🇮","train",0.5],
+  ["Helsinki",24.9436,60.1699,"Finland","🇫🇮","plane",0.5],
+  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","hs",0.5],
+  ["Brussels",4.3517,50.8503,"Belgium","🇧🇪","hs",0.5],
+  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","train",0.5],
+  ["Bath",-2.3597,51.3814,"United Kingdom","🇬🇧","bus",0.5],
+  ["Glastonbury",-2.7166,51.148,"United Kingdom","🇬🇧","bus",0.5],
+  ["Gloucester",-2.2458,51.8654,"United Kingdom","🇬🇧","train",0.5],
+  ["Oxford",-1.2578,51.752,"United Kingdom","🇬🇧","train",0.5],
+  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","train",0.5],
+  ["Brighton",-0.1401,50.8215,"United Kingdom","🇬🇧","train",0.5],
+  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","train",0.5],
+  ["Bristol",-2.5817,51.443,"United Kingdom","🇬🇧","bus",0.5],
+  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","train",0.5],
+  ["Rye",0.7328,50.9512,"United Kingdom","🇬🇧","train",0.5],
+  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","train",0.5],
+  ["Whitstable",1.0241,51.3606,"United Kingdom","🇬🇧","train",0.5],
+  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","bus",0.5],
+  ["Ghent",3.725,51.0538,"Belgium","🇧🇪","bus",0.5],
+  ["Antwerp",4.3997,51.2211,"Belgium","🇧🇪","bus",0.5],
+  ["Brussels",4.3517,50.8503,"Belgium","🇧🇪","bus",0.5],
+  ["Amsterdam",4.8925,52.3731,"Netherlands","🇳🇱","bus",0.5],
+  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","plane",0.5],
+  ["Tallinn",24.7573,59.4372,"Estonia","🇪🇪","bus",0.5],
+  ["Riga",24.1052,56.9494,"Latvia","🇱🇻","bus",0.5],
+  ["Vilnius",25.2829,54.687,"Lithuania","🇱🇹","plane",0.5],
+  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","plane",0.5],
+  ["Berlin",13.3951,52.5174,"Germany","🇩🇪","train",0.5],
+  ["Hamburg",10.0013,53.5502,"Germany","🇩🇪","bus",1],
+  ["Copenhagen",12.5701,55.6867,"Denmark","🇩🇰","plane",0.5],
+  ["London",-0.1276,51.5074,"United Kingdom","🇬🇧","plane",0.5]
+].map(([name,lng,lat,country,flag,modeToNext,speedToNext]) =>
+  ({name,lng,lat,country,flag,modeToNext,staySec:null,comment:"",date:"",speedToNext}));
 
 // Colour themes (~10). One palette drives UI, labels, route line, icons,
 // title and the outro boarding pass, in preview and in the exported video.
@@ -1054,7 +1092,9 @@ function loadProjects(){
     } catch(e){}
     const first={id:uid(), name:(o&&o.title&&o.title!=="MY TRIP")?o.title:"はじめての旅",
       route:(Array.isArray(r)&&r.length>=2?r:structuredClone(SAMPLE)).map(normalizePlace),
-      options:normalizeOptions(o), updatedAt:Date.now()};
+      // a fresh sample project gets 45s (41 stops); migrated data keeps its own
+      options:normalizeOptions(Array.isArray(r)&&r.length>=2 ? o : {...(o||{}),duration:45000}),
+      updatedAt:Date.now()};
     projects=[first]; currentId=first.id;
   }
   const hash=readHashState();
@@ -1163,7 +1203,8 @@ $("projNew").addEventListener("click",()=>{
   while (projects.some(p=>p.name===name)) name="新しい旅 "+(n++);
   const p={id:uid(),name,
     route:structuredClone(SAMPLE).map(normalizePlace),
-    options:normalizeOptions(options),updatedAt:Date.now()};
+    options:normalizeOptions({...options,duration:45000,customDurationSec:null}),
+    updatedAt:Date.now()};
   projects.push(p); activateProject(p.id);
   openRenameInline();
 });
@@ -1188,7 +1229,7 @@ $("projDelete").addEventListener("click",()=>{
     if (!projects.length){
       projects=[{id:uid(),name:"はじめての旅",
         route:structuredClone(SAMPLE).map(normalizePlace),
-        options:{...DEFAULT_OPTIONS},updatedAt:Date.now()}];
+        options:{...DEFAULT_OPTIONS,duration:45000},updatedAt:Date.now()}];
     }
     activateProject(projects[0].id);
     showToast("削除しました");
@@ -1457,6 +1498,40 @@ function applyStyleOptions(){
 // OSRM returns for a plain driving request; discard it wholesale.
 try { localStorage.removeItem("tra-geom-v1"); } catch(e){}
 const geomCache=(()=>{ try{ return JSON.parse(localStorage.getItem("tra-geom-v2")||"{}"); }catch(e){ return {}; } })();
+// Persisted leg distances, kept apart from the geometry cache: geometry is
+// bulky and gets evicted, but a distance is a few bytes. Remembering it
+// means the total km is correct and stable immediately on reload, instead
+// of starting from great-circle estimates and stepping up leg by leg as
+// OSRM answers arrive (and landing somewhere else if a fetch fails).
+const DIST_CACHE_MAX=500;
+const distCache=(()=>{ try{ return JSON.parse(localStorage.getItem("tra-dist-v1")||"{}"); }catch(e){ return {}; } })();
+function saveDistCache(){
+  if (!storageAvailable) return;
+  let keys=Object.keys(distCache);
+  if (keys.length>DIST_CACHE_MAX){
+    keys.sort((a,b)=>(distCache[a]?.ts||0)-(distCache[b]?.ts||0));
+    keys.slice(0,keys.length-DIST_CACHE_MAX).forEach(k=>delete distCache[k]);
+  }
+  try { localStorage.setItem("tra-dist-v1",JSON.stringify(distCache)); }
+  catch(e){ /* distances are an optimisation; never block saving */ }
+}
+function rememberDist(key,dist){
+  if (!key || !(dist>0)) return;
+  const cur=distCache[key];
+  if (cur && Math.abs(cur.d-dist)<0.001) return;
+  distCache[key]={d:dist,ts:Date.now()};
+  saveDistCache();
+}
+function persistedDist(key){
+  const e=distCache[key];
+  return e && e.d>0 ? e.d : null;
+}
+// Seed from any geometry already cached, so existing users get stable
+// totals on the first load of this version too.
+Object.entries(geomCache).forEach(([k,e])=>{
+  if (e && e.dist>0 && !distCache[k]) distCache[k]={d:e.dist,ts:e.ts||Date.now()};
+});
+saveDistCache();
 const GEOM_CACHE_MAX_ENTRIES=40, GEOM_CACHE_MAX_BYTES=600000;
 function pruneGeomCache(){
   // Oldest-first eviction until both the entry count and byte budget fit.
@@ -1485,10 +1560,22 @@ function saveGeomCache(){
 }
 // Shrink an oversized cache left by earlier versions right away.
 saveGeomCache();
-const geomFetching=new Set();
+const geomInflight=new Map();   // key -> Promise, dedupes parallel fetches
 function geomKey(profile,from,to,mode){
   const r=v=>v.toFixed(4);
   return (mode||profile)+"|"+r(from.lng)+","+r(from.lat)+"|"+r(to.lng)+","+r(to.lat);
+}
+function legKey(leg){ return geomKey(MODES[leg.mode].geom,leg.from,leg.to,leg.mode); }
+// Debounced UI refresh while geometries stream in: rebuilding the route
+// list and timeline for every single leg made the numbers visibly tick.
+let geomRefreshTimer=null;
+function scheduleGeomRefresh(){
+  if (geomRefreshTimer) return;
+  geomRefreshTimer=setTimeout(()=>{
+    geomRefreshTimer=null;
+    buildTimeline(); renderRouteList(); renderStats();
+    if(!exporting) render(playhead);
+  },300);
 }
 // Eurostar corridor fix. A plain OSRM driving request Paris->London routes
 // via Normandy and the Cherbourg-Portsmouth ferry (verified: 619.5km with a
@@ -1543,54 +1630,98 @@ function legPartialCoords(leg,progress){
   return leg.coords.slice(0,p._idx).concat([[p.lng,p.lat]]);
 }
 function legFullCoords(leg){ return leg.coords || legPartialCoords(leg,1); }
-async function fetchGeometry(leg){
-  const profile=MODES[leg.mode].geom;
-  const key=geomKey(profile,leg.from,leg.to,leg.mode);
-  if (geomFetching.has(key)) return;
-  geomFetching.add(key);
-  try {
-    const via=channelWaypoints(leg);
-    const points=[leg.from,...(via||[]),leg.to]
-      .map(p=>p.lng+","+p.lat).join(";");
-    const url="https://router.project-osrm.org/route/v1/"+profile+"/"+
-      points+"?overview=full&geometries=geojson";
-    const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),14000);
-    const res=await fetch(url,{signal:ctrl.signal}); clearTimeout(timer);
-    const data=await res.json();
-    if (data.code!=="Ok" || !data.routes?.length) throw new Error("no route");
-    const r=data.routes[0];
-    const coords=simplify(r.geometry.coordinates)
-      .map(([lng,lat])=>[Number(lng.toFixed(5)),Number(lat.toFixed(5))]);
-    const entry={coords,dist:r.distance/1000,ts:Date.now()};
-    geomCache[key]=entry;
-    saveGeomCache();
-    applyGeometry(leg,entry);
-  } catch(e){
-    leg.geomKind="fallback"; leg.coords=null; leg.dist=leg.airDist;
-  } finally {
-    geomFetching.delete(key);
-    buildTimeline(); renderRouteList(); renderStats(); if(!exporting) render(playhead);
-  }
-}
 function applyGeometry(leg,entry){
   leg.coords=entry.coords;
   leg.metrics=polylineMetrics(entry.coords);
   leg.geomDist=leg.metrics.total;
   leg.dist=entry.dist || leg.geomDist;
+  leg.distKnown=true;
   leg.geomKind=MODES[leg.mode].estimated ? "road-est" : "road";
+  rememberDist(legKey(leg),leg.dist);
+}
+async function fetchGeometry(leg){
+  const key=legKey(leg);
+  if (geomInflight.has(key)){
+    await geomInflight.get(key);
+    // a twin leg (same key) fetched it; pick the result up from cache
+    if (geomCache[key] && !leg.coords) applyGeometry(leg,geomCache[key]);
+    else if (!geomCache[key] && leg.geomKind==="pending"){
+      leg.geomKind="fallback";
+      if (!leg.distKnown) leg.dist=leg.airDist;
+    }
+    scheduleGeomRefresh();
+    return;
+  }
+  const job=(async()=>{
+    try {
+      const profile=MODES[leg.mode].geom;
+      const via=channelWaypoints(leg);
+      const points=[leg.from,...(via||[]),leg.to]
+        .map(p=>p.lng+","+p.lat).join(";");
+      const url="https://router.project-osrm.org/route/v1/"+profile+"/"+
+        points+"?overview=full&geometries=geojson";
+      const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),14000);
+      const res=await fetch(url,{signal:ctrl.signal}); clearTimeout(timer);
+      const data=await res.json();
+      if (data.code!=="Ok" || !data.routes?.length) throw new Error("no route");
+      const r=data.routes[0];
+      const coords=simplify(r.geometry.coordinates)
+        .map(([lng,lat])=>[Number(lng.toFixed(5)),Number(lat.toFixed(5))]);
+      const entry={coords,dist:r.distance/1000,ts:Date.now()};
+      geomCache[key]=entry;
+      saveGeomCache();
+      rememberDist(key,entry.dist);
+      // apply to every current leg with this key (legs may have been
+      // rebuilt while the fetch was in flight; duplicates share the key)
+      legs.forEach(l=>{ if (legKey(l)===key) applyGeometry(l,entry); });
+    } catch(e){
+      legs.forEach(l=>{
+        if (legKey(l)!==key) return;
+        l.geomKind="fallback"; l.coords=null;
+        // keep the remembered road distance; only a leg that never got
+        // one falls back to the great-circle estimate
+        if (!l.distKnown) l.dist=l.airDist;
+      });
+    }
+  })();
+  geomInflight.set(key,job);
+  try { await job; } finally {
+    geomInflight.delete(key);
+    scheduleGeomRefresh();
+  }
 }
 function ensureGeometries(){
   (async()=>{
+    const jobs=[], seen=new Set();
     for (const leg of legs){
       const kind=MODES[leg.mode].geom;
       if (kind==="arc") continue;
       const tooFar = kind==="foot" ? leg.airDist>300 : leg.airDist>4000;
-      if (tooFar){ leg.geomKind="fallback"; continue; }
-      const key=geomKey(kind,leg.from,leg.to,leg.mode);
+      if (tooFar){
+        leg.geomKind="fallback";
+        if (!leg.distKnown) leg.dist=leg.airDist;
+        leg.distKnown=true;   // deterministic; never fetched
+        continue;
+      }
+      const key=legKey(leg);
       if (geomCache[key]){ if (!leg.coords) applyGeometry(leg,geomCache[key]); continue; }
-      await fetchGeometry(leg);
-      await sleep(350);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      jobs.push(leg);
     }
+    // Limited parallelism instead of strictly sequential + 350ms sleeps:
+    // 4 workers settle a long route in a few seconds while staying well
+    // within the OSRM demo server's fair-use expectations.
+    let next=0;
+    const worker=async()=>{
+      while (next<jobs.length){
+        const leg=jobs[next++];
+        await fetchGeometry(leg);
+        if (next<jobs.length) await sleep(120);
+      }
+    };
+    await Promise.all([0,1,2,3].map(()=>worker()));
+    if (geomRefreshTimer){ clearTimeout(geomRefreshTimer); geomRefreshTimer=null; }
     buildTimeline(); renderRouteList(); renderStats(); if(!exporting) render(playhead);
   })();
 }
@@ -1609,11 +1740,19 @@ function buildLegs(){
   legs=route.slice(1).map((to,i)=>{
     const from=route[i], mode=from.modeToNext, airDist=haversine(from,to);
     const leg={from,to,mode,airDist,dist:airDist,coords:null,metrics:null,geomDist:0,
+               distKnown:MODES[mode].geom==="arc",
                geomKind:MODES[mode].geom==="arc" ? "arc" : "pending"};
     leg.viaTunnel=!!channelWaypoints(leg);
     if (MODES[mode].geom!=="arc"){
-      const cached=geomCache[geomKey(MODES[mode].geom,from,to,mode)];
+      const key=geomKey(MODES[mode].geom,from,to,mode);
+      const cached=geomCache[key];
       if (cached) applyGeometry(leg,cached);
+      else {
+        // remembered road distance: total is right from the first frame,
+        // even though the line geometry itself is still being fetched
+        const known=persistedDist(key);
+        if (known!=null){ leg.dist=known; leg.distKnown=true; }
+      }
     }
     return leg;
   });
@@ -1677,13 +1816,18 @@ function stats(){
   const uniq=new Set(route.map(p=>p.name+"|"+p.lng.toFixed(3)));
   const countries=new Set(route.map(p=>p.country).filter(Boolean));
   return {places:uniq.size,legs:legs.length,countries:countries.size,
-          km:Math.round(legs.reduce((a,l)=>a+l.dist,0))};
+          km:Math.round(legs.reduce((a,l)=>a+l.dist,0)),
+          // total still includes great-circle estimates for legs whose
+          // road distance has never been fetched
+          provisional:legs.some(l=>l.geomKind==="pending" && !l.distKnown)};
 }
 function routeSerial(){
   // ticket-style serial number derived from the route itself
   let h=7;
-  const src=route.map(p=>p.name+p.lng.toFixed(2)+p.lat.toFixed(2)).join("|")+
-            Math.round(legs.reduce((a,l)=>a+l.dist,0));
+  // places + modes only: distance must NOT feed the serial, or the No.
+  // (and barcode) would change every time a road distance lands
+  const src=route.map(p=>p.name+p.lng.toFixed(2)+p.lat.toFixed(2)+
+                          ":"+p.modeToNext).join("|");
   for (let i=0;i<src.length;i++) h=(h*31+src.charCodeAt(i))>>>0;
   return String(h%1000000).padStart(6,"0");
 }
@@ -1707,7 +1851,8 @@ function outroFields(){
     ["PLACES",String(s.places)],
     ["LEGS",String(s.legs)],
     ["COUNTRIES",String(s.countries)],
-    ["DISTANCE",s.km.toLocaleString()+" KM"]]};
+    ["DISTANCE",s.km.toLocaleString()+(s.provisional?"…":"")+" KM"]],
+    provisional:s.provisional};
 }
 function renderStats(){
   const s=stats();
@@ -1715,10 +1860,10 @@ function renderStats(){
     `<div><b>${s.places}</b><span>PLACES</span></div>`+
     `<div><b>${s.legs}</b><span>LEGS 移動</span></div>`+
     `<div><b>${s.countries}</b><span>COUNTRIES</span></div>`+
-    `<div><b>${s.km.toLocaleString()}</b><span>KM</span></div>`;
-  const {serial,fields,dateText}=outroFields();
+    `<div><b class="${s.provisional?"prov":""}">${s.km.toLocaleString()}${s.provisional?"…":""}</b><span>KM</span></div>`;
+  const {serial,fields,dateText,provisional}=outroFields();
   $("outroFields").innerHTML=fields.map(([cap,v])=>
-    `<div><div class="cap">${cap}</div><div class="v">${esc(v)}</div></div>`).join("");
+    `<div><div class="cap">${cap}</div><div class="v${cap==="DISTANCE"&&provisional?" prov":""}">${esc(v)}</div></div>`).join("");
   $("outroTitle").textContent=options.title||"My Trip";
   $("outroDate").textContent=dateText;
   $("outroDate").style.display=dateText?"":"none";
@@ -1872,7 +2017,7 @@ function renderRouteList(){
       html+=`<li class="leg">
         <select data-leg-mode="${i}" aria-label="移動手段">${modeOptions(p.modeToNext)}</select>
         <select data-leg-speed="${i}" aria-label="速度">${speedOptions(p.speedToNext)}</select>
-        <span class="dist">${Math.round(l.dist).toLocaleString()} km</span>
+        <span class="dist">${Math.round(l.dist).toLocaleString()}${l.geomKind==="pending"&&!l.distKnown?"…":""} km</span>
         <span class="geom">${geomLabel(l)}</span>
       </li>
       <li class="insertRow"><button type="button" class="insertBtn"
@@ -2210,6 +2355,10 @@ function labelOpacityAt(t){
       opacity=smooth((t-showAt)/FADE);
       if (t>fadeStart) opacity*=1-smooth((t-fadeStart)/FADE);
     }
+    // Outro: every label fades away so the finished route reads cleanly
+    // through/behind the translucent ticket (41 stops would overlap).
+    const outroStart=segments[segments.length-1].start;
+    if (t>=outroStart) opacity*=1-smooth((t-outroStart)/600);
     if (opacity<=0.01) return;
     const key=p.name+"|"+p.lng.toFixed(3)+"|"+p.lat.toFixed(3);
     const current=(seg.type==="pause"&&seg.place===i);
@@ -2282,7 +2431,10 @@ function render(t){
   }
 
   let tkFrom="—",tkTo="—",tkDate="—",tkDist="—";
-  const totalKm=Math.round(legs.reduce((a,l)=>a+l.dist,0)).toLocaleString()+" km";
+  const totalKm=Math.round(legs.reduce((a,l)=>a+l.dist,0)).toLocaleString()+
+    (stats().provisional?"…":"")+" km";
+  const legKm=l=>Math.round(l.dist).toLocaleString()+
+    (l.geomKind==="pending"&&!l.distKnown?"…":"")+" km";
   if (seg.type==="travel"){
     const l=legs[seg.leg];
     if (l.mode!=="none"){
@@ -2309,7 +2461,7 @@ function render(t){
     currentDate=formatDate(l.to.date||l.from.date);
     tkFrom=l.from.name; tkTo=l.to.name;
     tkDate=currentDate||"—";
-    tkDist=Math.round(l.dist).toLocaleString()+" km";
+    tkDist=legKm(l);
   } else {
     if (render._vehKey!=="none"){
       render._vehKey="none";
@@ -2324,7 +2476,7 @@ function render(t){
       const next=route[seg.place+1], leg=legs[seg.place];
       tkFrom=p.name; tkTo=next?next.name:"—";
       tkDate=currentDate||"—";
-      tkDist=leg?Math.round(leg.dist).toLocaleString()+" km":totalKm;
+      tkDist=leg?legKm(leg):totalKm;
     } else { // intro / outro: whole journey as one ticket
       tkFrom=route[0].name; tkTo=route[route.length-1].name;
       tkDate=dateRangeText()||"—"; tkDist=totalKm;
@@ -2396,6 +2548,7 @@ $("resetBtn").addEventListener("click",()=>{
   clearTimeout(resetTimer); resetArmed=false;
   $("resetBtn").textContent="サンプルに戻す";
   route=structuredClone(SAMPLE).map(normalizePlace);
+  options.duration=45000; options.customDurationSec=null; syncOptionInputs();
   openEditor=-1; insertAt=null; playhead=0; rebuild(); render(0);
   showToast("サンプルに戻しました（保存済みの他のルートは残っています）");
 });
@@ -2571,7 +2724,7 @@ function stampDateText(iso){
 function renderPassport(){
   const data=passportData(), s=stats();
   $("passportCount").textContent=
-    `${data.filter(d=>d.known).length} COUNTRIES · ${s.places} PLACES · ${s.km.toLocaleString()} KM`;
+    `${data.filter(d=>d.known).length} COUNTRIES · ${s.places} PLACES · ${s.km.toLocaleString()}${s.provisional?"…":""} KM`;
   $("passportStamps").innerHTML=data.map(d=>{
     const frame=d.shape==="triangle"
       ? `<svg class="frame" viewBox="0 0 208 168" fill="none" stroke="currentColor" aria-hidden="true">`+
@@ -2658,7 +2811,7 @@ async function exportPassportPNG(){
   x.fillText("PASSPORT",66,152);
   x.fillStyle=th.inkSoft; x.font=`700 19px ${fontSet().body}`;
   x.fillText(`${data.filter(d=>d.known).length} COUNTRIES · ${s.places} PLACES · `+
-             `${s.km.toLocaleString()} KM`,70,196);
+             `${s.km.toLocaleString()}${s.provisional?"…":""} KM`,70,196);
   x.strokeStyle=th.primary; x.lineWidth=3;
   x.beginPath(); x.moveTo(66,224); x.lineTo(W-66,224); x.stroke();
   data.forEach((d,i)=>{
@@ -2737,16 +2890,18 @@ function drawComposite(){
     x.globalAlpha=1;
   }
   if (seg.type==="outro"){
-    // Outro as a simple boarding ticket, matching the preview card:
+    // Outro as a compact boarding ticket, matching the preview card:
     // BOARDING PASS, journey title, date range (only when dates are set),
-    // PLACES / LEGS / COUNTRIES / DISTANCE, credit, then a perforated stub
-    // along the bottom with barcode + serial. Layout is computed from the
-    // frame size in u units (u = min(W,H)/720), stacking top to bottom,
-    // so nothing overlaps at 720x1280, 1280x720 or 720x720.
+    // PLACES / LEGS / COUNTRIES / DISTANCE in one row, credit, then a
+    // thin perforated stub with barcode + serial. Roughly half the area
+    // of the earlier card, in the lower third above the bottom strip, so
+    // the globe dominates. Layout is computed from the frame size in u
+    // units (u = min(W,H)/720), stacking top to bottom, so nothing
+    // overlaps at 720x1280, 1280x720 or 720x720.
     const {serial,fields,dateText}=outroFields();
-    const cardW=Math.min(W-64*u,640*u), pad=34*u, innerW=cardW-pad*2;
-    // credit wraps to at most two lines within the card
-    x.font=`${Math.round(13*u)}px ${GROT}`;
+    const cardW=Math.min(W-80*u,500*u), pad=22*u, innerW=cardW-pad*2;
+    // credit wraps to at most two tiny lines within the card
+    x.font=`${Math.round(10*u)}px ${GROT}`;
     const creditWords=creditLine().split(" "), creditLines=[""];
     creditWords.forEach(w=>{
       const trial=creditLines[creditLines.length-1]
@@ -2755,78 +2910,81 @@ function drawComposite(){
         creditLines.push(w);
       else creditLines[creditLines.length-1]=trial;
     });
-    const stubH=92*u;
-    const cardH=30*u+44*u+58*u+(dateText?36*u:0)+26*u+22*u+36*u
-               +creditLines.length*20*u+14*u+24*u+stubH;
+    const stubH=54*u;
+    const cardH=14*u+20*u+32*u+(dateText?20*u:0)+14*u+38*u
+               +creditLines.length*14*u+8*u+stubH;
     const cx=W/2, left=cx-cardW/2, top=H-196*u-cardH;
-    x.fillStyle="rgba(0,0,0,.35)";
-    x.beginPath(); x.roundRect(left+10*u,top+10*u,cardW,cardH,12*u); x.fill();
-    x.fillStyle=th.paper;
-    x.beginPath(); x.roundRect(left,top,cardW,cardH,12*u); x.fill();
-    x.strokeStyle=th.primary; x.lineWidth=2.4*u; x.stroke();
-    let y=top+30*u;
+    x.fillStyle="rgba(0,0,0,.14)";
+    x.beginPath(); x.roundRect(left+6*u,top+6*u,cardW,cardH,9*u); x.fill();
+    // strongly translucent paper (alpha only — no backdrop blur on
+    // canvas) so the globe and finished route show through, matching
+    // the preview card; text stays fully opaque
+    x.fillStyle=hexToRgba(th.paper,0.58);
+    x.beginPath(); x.roundRect(left,top,cardW,cardH,9*u); x.fill();
+    x.strokeStyle=hexToRgba(th.primary,0.40); x.lineWidth=1.2*u; x.stroke();
+    let y=top+14*u;
     x.textAlign="center";
-    x.fillStyle=th.primary; x.font=`700 ${Math.round(20*u)}px ${GROT}`;
-    letterspaced(x,"BOARDING PASS",cx,y+20*u,7*u);
-    y+=44*u;
+    x.fillStyle=th.primary; x.font=`700 ${Math.round(13*u)}px ${GROT}`;
+    letterspaced(x,"BOARDING PASS",cx,y+11*u,4*u);
+    y+=20*u;
     // journey title, shrunk to fit one line rather than overflowing
     const journey=options.title||"My Trip";
-    let titleSize=44*u;
+    let titleSize=28*u;
     x.font=`640 ${Math.round(titleSize)}px ${SERIF}`;
-    while (titleSize>24*u && x.measureText(journey).width>innerW){
-      titleSize-=2*u;
+    while (titleSize>17*u && x.measureText(journey).width>innerW){
+      titleSize-=1*u;
       x.font=`640 ${Math.round(titleSize)}px ${SERIF}`;
     }
     x.fillStyle=th.ink;
-    x.fillText(journey,cx,y+44*u,innerW);
-    y+=58*u;
+    x.fillText(journey,cx,y+24*u,innerW);
+    y+=32*u;
     if (dateText){
-      x.fillStyle=th.inkSoft; x.font=`700 ${Math.round(16*u)}px ${GROT}`;
-      letterspaced(x,dateText,cx,y+16*u,4*u);
-      y+=36*u;
+      x.fillStyle=th.inkSoft; x.font=`700 ${Math.round(11*u)}px ${GROT}`;
+      letterspaced(x,dateText,cx,y+11*u,3*u);
+      y+=20*u;
     }
-    x.strokeStyle=th.hair; x.lineWidth=1.4*u;
-    x.beginPath(); x.moveTo(left+pad,y+13*u); x.lineTo(left+cardW-pad,y+13*u); x.stroke();
-    y+=26*u;
+    x.strokeStyle=th.hair; x.lineWidth=1.2*u;
+    x.beginPath(); x.moveTo(left+pad,y+6*u); x.lineTo(left+cardW-pad,y+6*u); x.stroke();
+    y+=14*u;
     fields.forEach(([cap,v],i)=>{
       const colCx=left+pad+innerW*(i+0.5)/fields.length;
-      x.fillStyle=th.accent; x.font=`700 ${Math.round(12*u)}px ${GROT}`;
-      letterspaced(x,cap,colCx,y+13*u,2*u);
-      x.fillStyle=th.ink; x.font=`700 ${Math.round(24*u)}px ${GROT}`;
-      x.fillText(v,colCx,y+13*u+36*u,innerW/fields.length-10*u);
+      x.fillStyle=th.accent; x.font=`700 ${Math.round(9*u)}px ${GROT}`;
+      letterspaced(x,cap,colCx,y+9*u,1*u);
+      x.fillStyle=th.ink; x.font=`700 ${Math.round(17*u)}px ${GROT}`;
+      x.fillText(v,colCx,y+31*u,innerW/fields.length-8*u);
     });
-    y+=22*u+36*u;
-    x.fillStyle=th.inkSoft; x.font=`${Math.round(13*u)}px ${GROT}`;
+    y+=38*u;
+    x.fillStyle=th.inkSoft; x.font=`${Math.round(10*u)}px ${GROT}`;
     creditLines.forEach((line,i)=>{
-      x.fillText(line,cx,y+14*u+i*20*u,innerW);
+      x.fillText(line,cx,y+10*u+i*14*u,innerW);
     });
-    y+=creditLines.length*20*u+14*u+24*u;
-    // perforated stub strip along the bottom
+    y+=creditLines.length*14*u+8*u;
+    // thin perforated stub strip along the bottom
     const stubTop=y;
     x.save();
-    x.strokeStyle=th.hair; x.lineWidth=2*u; x.setLineDash([7*u,7*u]);
-    x.beginPath(); x.moveTo(left+14*u,stubTop); x.lineTo(left+cardW-14*u,stubTop);
+    x.strokeStyle=th.hair; x.lineWidth=1.6*u; x.setLineDash([6*u,6*u]);
+    x.beginPath(); x.moveTo(left+10*u,stubTop); x.lineTo(left+cardW-10*u,stubTop);
     x.stroke(); x.restore();
     [left,left+cardW].forEach(nx=>{
-      x.beginPath(); x.arc(nx,stubTop,11*u,0,Math.PI*2);
-      x.fillStyle=th.bg; x.fill();
-      x.strokeStyle=th.primary; x.lineWidth=2*u; x.stroke();
+      // notch outline only: a filled circle would hide the globe behind it
+      x.beginPath(); x.arc(nx,stubTop,7*u,0,Math.PI*2);
+      x.strokeStyle=hexToRgba(th.primary,0.40); x.lineWidth=1.2*u; x.stroke();
     });
-    const metaW=196*u, gap=24*u;
+    const metaW=150*u, gap=16*u;
     const barcodeW=innerW-metaW-gap;
     const bars=barcodeBars(serial);
     const unit=barcodeW/bars.reduce((a,b)=>a+b,0);
     let bx=left+pad;
     x.fillStyle=th.ink;
     bars.forEach((bw,i)=>{
-      if (i%2===0) x.fillRect(bx,stubTop+23*u,Math.max(1,bw*unit),46*u);
+      if (i%2===0) x.fillRect(bx,stubTop+14*u,Math.max(1,bw*unit),26*u);
       bx+=bw*unit;
     });
     x.textAlign="right";
-    x.fillStyle=th.inkSoft; x.font=`700 ${Math.round(15*u)}px ${GROT}`;
-    x.fillText("No. "+serial,left+cardW-pad,stubTop+40*u);
-    x.fillStyle=th.accent; x.font=`700 ${Math.round(12*u)}px ${GROT}`;
-    x.fillText("ADMIT ONE JOURNEY",left+cardW-pad,stubTop+64*u,metaW);
+    x.fillStyle=th.inkSoft; x.font=`700 ${Math.round(11*u)}px ${GROT}`;
+    x.fillText("No. "+serial,left+cardW-pad,stubTop+24*u);
+    x.fillStyle=th.accent; x.font=`700 ${Math.round(9*u)}px ${GROT}`;
+    x.fillText("ADMIT ONE JOURNEY",left+cardW-pad,stubTop+40*u,metaW);
     x.textAlign="center";
   }
   // bottom boarding-pass strip: FROM -> TO, DATE / DISTANCE fields.
@@ -2838,16 +2996,19 @@ function drawComposite(){
   if (segNow.type==="travel"){
     const l=legs[segNow.leg];
     fromName=l.from.name; toName=l.to.name;
-    dateText=currentDate; distText=Math.round(l.dist).toLocaleString()+" KM";
+        distText=Math.round(l.dist).toLocaleString()+
+      (l.geomKind==="pending"&&!l.distKnown?"…":"")+" KM";
   } else if (segNow.type==="pause"){
     const p=route[segNow.place], next=route[segNow.place+1], leg=legs[segNow.place];
     fromName=p.name; toName=next?next.name:"—";
     dateText=currentDate;
-    distText=leg?Math.round(leg.dist).toLocaleString()+" KM":"";
+    distText=leg?Math.round(leg.dist).toLocaleString()+
+      (leg.geomKind==="pending"&&!leg.distKnown?"…":"")+" KM":"";
   } else {
     fromName=route[0].name; toName=route[route.length-1].name;
     dateText=dateRangeText();
-    distText=Math.round(legs.reduce((a,l)=>a+l.dist,0)).toLocaleString()+" KM";
+    distText=Math.round(legs.reduce((a,l)=>a+l.dist,0)).toLocaleString()+
+      (stats().provisional?"…":"")+" KM";
   }
   const baseY=H-64*u, nameSize=Math.round(42*u);
   x.shadowColor="rgba(0,0,0,.8)"; x.shadowBlur=16*u;

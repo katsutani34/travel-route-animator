@@ -19,6 +19,7 @@ mult.dev のような「地球儀の上を旅行ルートが描かれる動画�
 - 「バックアップを保存（JSON）」／「バックアップを読み込む」で、ルートをファイルで持ち運べます。
 - 保存先はブラウザの localStorage です。ブラウザのデータを消すと消えるので、大事なルートはバックアップ保存を推奨
 - 道路ルートのキャッシュも localStorage に入りますが、上限付き（最大40件・約600KB）で古いものから自動削除されます。容量が足りないときはキャッシュを消してルート保存を優先します
+- 区間ごとの距離は別枠（最大500件）で記憶するので、再読み込みしても総距離とチケットの No. は安定します。初回だけ、距離の取得が終わるまで総距離に「…」が付きます
 - ファイルを直接開いたり、アプリ内プレビューで開いたりすると、ブラウザの制限で保存できない場合があります。その場合は「この開き方では保存できません」と表示されるので、公開ページをブラウザで開いてください
 - 旧バージョン（v1/v2）の保存データは、初回起動時に最初のプロジェクトへ自動で移行します
 - 共有リンク（URLにルート埋め込み）を開くと、既存の作業を上書きせず新しいプロジェクトとして追加されます
@@ -62,7 +63,8 @@ mult.dev のような「地球儀の上を旅行ルートが描かれる動画�
   `12 AUGUST 2024` のように表示されます（日付が無い地点では日付欄は空です）
 - 最後の画面はシンプルなボーディングチケットです: BOARDING PASS 見出し、旅行タイトル、
   日付範囲（日付を入れた場合のみ）、PLACES / LEGS / COUNTRIES / DISTANCE の集計、
-  下部のミシン目で区切られた半券にバーコードと通し番号（ADMIT ONE JOURNEY）
+  下部のミシン目で区切られた半券にバーコードと通し番号（ADMIT ONE JOURNEY）。
+  チケットは半透明で、後ろの地球と完成したルートが透けて見えます（地名ラベルは消えます）
 - 地図スタイルを選べます: 衛星画像／衛星画像（暗め）／**ロードマップ**（地名入りの
   Googleマップ風、OpenFreeMap Liberty）／**ライト**（ミニマル、OpenFreeMap Positron）。
   ロードマップ／ライトでは地図自体の地名ラベルも表示されます
@@ -135,8 +137,12 @@ Script（Caveat）／ Poster Condensed（Oswald）／ Japanese Mincho（Shippori
 WebCodecs の H.264 エンコードに対応していない場合があり、その場合はWebMか画面収録になります。
 
 初期ルートはサンプル（Osaka → Dubai → London → Paris → Mont Saint-Michel → Paris → London →
-Stockholm → Kiruna → Pello → Rovaniemi → Helsinki → London → Brussels → London）で、
-区間ごとに飛行機／電車／バスが設定済みです。道路経路の距離で集計するため、総距離は大圏距離の合計より少し長くなります。
+Stockholm → Kiruna → Pello → Rovaniemi → Helsinki → London → Brussels → London → Bath →
+Glastonbury → Gloucester → Oxford → London → Brighton → London → Bristol → London → Rye →
+London → Whitstable → London → Ghent → Antwerp → Brussels → Amsterdam → London → Tallinn →
+Riga → Vilnius → London → Berlin → Hamburg → Copenhagen → London。41地点・40区間・13カ国）で、
+区間ごとに飛行機／電車／高速鉄道／バスと速度が設定済みです。サンプルで始めたプロジェクトは
+動画の長さが45秒になります。道路経路の距離で集計するため、総距離は大圏距離の合計より少し長くなります。
 
 ## 無料で公開する手順（GitHub Pages）
 
