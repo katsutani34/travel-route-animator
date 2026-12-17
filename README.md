@@ -142,7 +142,7 @@ Glastonbury → Gloucester → Oxford → London → Brighton → London → Bri
 London → Whitstable → London → Ghent → Antwerp → Brussels → Amsterdam → London → Tallinn →
 Riga → Vilnius → London → Berlin → Hamburg → Copenhagen → London。41地点・40区間・13カ国）で、
 区間ごとに飛行機／電車／高速鉄道／バスと速度が設定済みです。サンプルで始めたプロジェクトは
-動画の長さが45秒になります。道路経路の距離で集計するため、総距離は大圏距離の合計より少し長くなります。
+動画の長さが45秒になります。旧サンプル（15地点）のまま保存されていたプロジェクトは、開いたときに自動で現在のサンプルに更新されます（自分で編集したルートは対象外）。道路経路の距離で集計するため、総距離は大圏距離の合計より少し長くなります。
 
 ## 無料で公開する手順（GitHub Pages）
 

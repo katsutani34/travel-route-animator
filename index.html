@@ -27,7 +27,7 @@
     overflow:hidden;overscroll-behavior:none;
     font-family:var(--grot);background:var(--bg);color:var(--ink);
   }
-  #map{position:fixed;inset:0;touch-action:none}
+  #map{position:fixed;inset:0;touch-action:none;background:#0d2436}
   #map canvas{outline:none}
   .grain::after{
     content:"";position:absolute;inset:0;pointer-events:none;opacity:.55;mix-blend-mode:multiply;
@@ -779,6 +779,42 @@ const SAMPLE = [
 ].map(([name,lng,lat,country,flag,modeToNext,speedToNext]) =>
   ({name,lng,lat,country,flag,modeToNext,staySec:null,comment:"",date:"",speedToNext}));
 
+// Sample migration: a project created from an older sample keeps that old
+// route in autosave forever, so sample updates never reach existing users
+// (the 41-stop sample's Rye etc. "disappeared" on phones with the old
+// 15-stop project saved). On load, a project whose place-name sequence is
+// exactly a previous sample (and carries no per-place comments/dates/stay
+// edits) is upgraded in place to the current sample, preserving options
+// (theme/font/title). Any name-sequence deviation = user-edited, untouched.
+// Mode/speed edits are tolerated (they are replaced by the sample's).
+const SAMPLE_VERSION=2; // 1 = 15-stop sample, 2 = 41-stop sample
+const OLD_SAMPLE_NAMES=["Osaka","Dubai","London","Paris","Mont Saint-Michel",
+  "Paris","London","Stockholm","Kiruna","Pello","Rovaniemi","Helsinki",
+  "London","Brussels","London"];
+const SAMPLE_NAMES=SAMPLE.map(p=>p.name);
+function sameNameSeq(routeArr,names){
+  return Array.isArray(routeArr) && routeArr.length===names.length &&
+    routeArr.every((p,i)=>p && p.name===names[i]);
+}
+function isOldSampleRoute(routeArr){
+  return sameNameSeq(routeArr,OLD_SAMPLE_NAMES) &&
+    routeArr.every(p=>!p.comment && !p.date &&
+      (p.staySec==null || p.staySec===""));
+}
+function migrateSampleProject(p){
+  if (!p || !Array.isArray(p.route)) return false;
+  if (sameNameSeq(p.route,SAMPLE_NAMES)){
+    if (p.sampleVersion!==SAMPLE_VERSION){ p.sampleVersion=SAMPLE_VERSION; return true; }
+    return false;
+  }
+  if (!isOldSampleRoute(p.route)) return false;
+  p.route=structuredClone(SAMPLE);
+  p.options=normalizeOptions({...(p.options||{}),duration:45000,customDurationSec:null});
+  p.sampleVersion=SAMPLE_VERSION;
+  p.updatedAt=Date.now();
+  return true;
+}
+
 // Colour themes (~10). One palette drives UI, labels, route line, icons,
 // title and the outro boarding pass, in preview and in the exported video.
 // Reference palettes supplied by the user keep their exact hexes for the
@@ -1094,9 +1130,11 @@ function loadProjects(){
       route:(Array.isArray(r)&&r.length>=2?r:structuredClone(SAMPLE)).map(normalizePlace),
       // a fresh sample project gets 45s (41 stops); migrated data keeps its own
       options:normalizeOptions(Array.isArray(r)&&r.length>=2 ? o : {...(o||{}),duration:45000}),
+      sampleVersion:(Array.isArray(r)&&r.length>=2) ? undefined : SAMPLE_VERSION,
       updatedAt:Date.now()};
     projects=[first]; currentId=first.id;
   }
+  projects.forEach(migrateSampleProject);
   const hash=readHashState();
   if (hash){
     // a shared link becomes its own project instead of overwriting work
@@ -1129,7 +1167,8 @@ function activateProject(id,rerender=true){
 let saveTimer=null;
 function persistProjects(){
   const p=currentProject();
-  if (p){ p.route=route; p.options=options; p.updatedAt=Date.now(); }
+  if (p){ p.route=route; p.options=options; p.updatedAt=Date.now();
+    if (!sameNameSeq(route,SAMPLE_NAMES)) delete p.sampleVersion; }
   if (!storageAvailable){
     // file:// or in-app preview: keep working in memory, say so plainly
     $("saveState").textContent="この開き方では保存できません（ブラウザで開いてください）";
@@ -1204,7 +1243,7 @@ $("projNew").addEventListener("click",()=>{
   const p={id:uid(),name,
     route:structuredClone(SAMPLE).map(normalizePlace),
     options:normalizeOptions({...options,duration:45000,customDurationSec:null}),
-    updatedAt:Date.now()};
+    sampleVersion:SAMPLE_VERSION, updatedAt:Date.now()};
   projects.push(p); activateProject(p.id);
   openRenameInline();
 });
@@ -1212,7 +1251,8 @@ $("projDup").addEventListener("click",()=>{
   hideProjInline();
   const src=currentProject();
   const p={id:uid(),name:src.name+" のコピー",
-    route:structuredClone(route),options:{...options},updatedAt:Date.now()};
+    route:structuredClone(route),options:{...options},
+    sampleVersion:src.sampleVersion,updatedAt:Date.now()};
   projects.push(p); activateProject(p.id);
 });
 $("projRename").addEventListener("click",openRenameInline);
@@ -1229,7 +1269,8 @@ $("projDelete").addEventListener("click",()=>{
     if (!projects.length){
       projects=[{id:uid(),name:"はじめての旅",
         route:structuredClone(SAMPLE).map(normalizePlace),
-        options:{...DEFAULT_OPTIONS,duration:45000},updatedAt:Date.now()}];
+        options:{...DEFAULT_OPTIONS,duration:45000},
+        sampleVersion:SAMPLE_VERSION,updatedAt:Date.now()}];
     }
     activateProject(projects[0].id);
     showToast("削除しました");
@@ -1312,9 +1353,14 @@ function satelliteStyle(){
       ...ourSources()
     },
     layers:[
-      {id:"bg",type:"background",paint:{"background-color":theme().bg}},
+      // Deep-ocean background: while tiles are still loading, unloaded
+      // areas read as sea/space instead of a grey-green blank.
+      {id:"bg",type:"background",paint:{"background-color":"#0d2436"}},
       {id:"sat",type:"raster",source:"satellite",
-        paint:{"raster-opacity":0.97,"raster-saturation":-0.16,"raster-brightness-max":0.94}},
+        // raster-fade-duration 0: the default 300ms fade from transparent
+        // made every newly-arrived tile flash grey during camera moves.
+        paint:{"raster-opacity":0.97,"raster-saturation":-0.16,"raster-brightness-max":0.94,
+               "raster-fade-duration":0}},
       ...ourLayers()
     ]
   };
@@ -1331,6 +1377,7 @@ async function applyMapStyle(){
   const style=options.mapStyle;
   if (style==="satellite" || style==="satellite-dark"){
     map.setStyle(satelliteStyle(),{diff:false});
+    scheduleTilePrefetch();
     return;
   }
   const name=style==="road" ? "liberty" : "positron";
@@ -1355,6 +1402,12 @@ async function applyMapStyle(){
 const map = new maplibregl.Map({
   container:"map", center:[55,38], zoom:1.5, attributionControl:false,
   interactive:false, // camera is animation-controlled; no drag/pinch fighting
+  // Keep far more tiles than the viewport-sized default: the camera tours
+  // a whole route and revisits areas (London many times), and evicted
+  // tiles had to be re-fetched, showing as missing/grey patches.
+  maxTileCacheSize:800,
+  // EOX tiles carry a 7-day cache header; never revalidate mid-session.
+  refreshExpiredTiles:false,
   canvasContextAttributes:{preserveDrawingBuffer:true},
   style:satelliteStyle()
 });
@@ -1375,8 +1428,77 @@ map.on("load",async()=>{
   syncOptionInputs(); applyTheme();
   rebuild(); render(0); renderProjectBar(); persistProjects();
   if (options.mapStyle==="road" || options.mapStyle==="light") applyMapStyle();
+  scheduleTilePrefetch();
   await applyFontSet(); // loads the project's fonts, regenerates label pills
 });
+
+// ---------- satellite tile prefetch ----------
+// EOX tiles are slow to first byte (~0.7s measured) but carry a 7-day
+// cache header, so warming the browser HTTP cache ahead of playback turns
+// most tile loads into cache hits. Without this the camera outruns the
+// tile server and the globe shows grey/missing patches, especially at
+// each new zoom level. Prefetch is idle-time, low-concurrency, satellite
+// only, and skipped on data-saver / 2G connections.
+const EOX_TILE="https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/";
+const prefetchedTiles=new Set();
+let prefetchTimer=null, prefetchGen=0;
+function tileXY(lng,lat,z){
+  const n=2**z, latRad=clamp(lat,-85,85)*Math.PI/180;
+  return [clamp(Math.floor((lng+180)/360*n),0,n-1),
+          clamp(Math.floor((1-Math.asinh(Math.tan(latRad))/Math.PI)/2*n),0,n-1)];
+}
+function routeTileUrls(){
+  const urls=new Set();
+  const add=(lng,lat,z)=>{ const [x,y]=tileXY(lng,lat,z);
+    urls.add(EOX_TILE+z+"/"+y+"/"+x+".jpg"); };
+  // whole world at very low zoom (globe/intro/outro views): 21 tiles
+  for (let z=0;z<=2;z++) for (let x=0;x<2**z;x++) for (let y=0;y<2**z;y++)
+    urls.add(EOX_TILE+z+"/"+y+"/"+x+".jpg");
+  const pts=[];
+  route.forEach((place,i)=>{
+    pts.push(place);
+    const next=route[i+1];
+    if (next) for (const t of [0.25,0.5,0.75]) pts.push(slerp(place,next,t));
+  });
+  for (const pt of pts) for (const z of [3,4,5]) add(pt.lng,pt.lat,z);
+  // closer zooms around each stop, where the camera pauses/arrives
+  for (const place of route){
+    add(place.lng,place.lat,6); add(place.lng,place.lat,7);
+    const [x,y]=tileXY(place.lng,place.lat,6);
+    for (const dx of [-1,1]) for (const dy of [-1,1])
+      urls.add(EOX_TILE+"6/"+clamp(y+dy,0,63)+"/"+((x+dx+64)%64)+".jpg");
+  }
+  return [...urls].slice(0,340);
+}
+function scheduleTilePrefetch(){
+  clearTimeout(prefetchTimer);
+  prefetchTimer=setTimeout(()=>{
+    const idle=window.requestIdleCallback
+      ? cb=>requestIdleCallback(cb,{timeout:4000})
+      : cb=>setTimeout(cb,500);
+    idle(()=>prefetchTiles());
+  },2500); // let OSRM geometry + first paint go first
+}
+async function prefetchTiles(){
+  if (options.mapStyle!=="satellite" && options.mapStyle!=="satellite-dark") return;
+  const conn=navigator.connection;
+  if (conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType||""))) return;
+  const gen=++prefetchGen;
+  const queue=routeTileUrls().filter(u=>!prefetchedTiles.has(u));
+  queue.forEach(u=>prefetchedTiles.add(u));
+  let next=0;
+  const worker=async()=>{
+    while (next<queue.length && gen===prefetchGen){
+      const url=queue[next++];
+      await new Promise(resolve=>{
+        const img=new Image();
+        img.onload=img.onerror=()=>resolve();
+        img.src=url;
+      });
+    }
+  };
+  await Promise.all([0,1,2].map(()=>worker()));
+}
 
 // ---------- vehicle icons: Lucide line icons (ISC licence) ----------
 // Uniform thin stroke, rounded joins, single ink colour, no fills.
@@ -1472,7 +1594,7 @@ function applyStyleOptions(){
   if (!map.getLayer("lines")) return;
   const th=theme();
   const lightMap=options.mapStyle==="road" || options.mapStyle==="light";
-  if (map.getLayer("bg")) map.setPaintProperty("bg","background-color",th.bg);
+  if (map.getLayer("bg")) map.setPaintProperty("bg","background-color","#0d2436");
   // cream casing/faint lines vanish on a light road map; use primary ink there
   map.setPaintProperty("faint","line-color",lightMap?th.primary:th.casing);
   map.setPaintProperty("faint","line-opacity",lightMap?0.4:0.32);
@@ -1811,6 +1933,7 @@ function buildTimeline(){
 function rebuild(){
   buildLegs(); buildTimeline(); renderRouteList(); renderStats(); saveState();
   ensureGeometries();
+  scheduleTilePrefetch();
 }
 function stats(){
   const uniq=new Set(route.map(p=>p.name+"|"+p.lng.toFixed(3)));
@@ -2548,6 +2671,7 @@ $("resetBtn").addEventListener("click",()=>{
   clearTimeout(resetTimer); resetArmed=false;
   $("resetBtn").textContent="サンプルに戻す";
   route=structuredClone(SAMPLE).map(normalizePlace);
+  const cp=currentProject(); if (cp) cp.sampleVersion=SAMPLE_VERSION;
   options.duration=45000; options.customDurationSec=null; syncOptionInputs();
   openEditor=-1; insertAt=null; playhead=0; rebuild(); render(0);
   showToast("サンプルに戻しました（保存済みの他のルートは残っています）");
