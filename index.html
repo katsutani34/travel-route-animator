@@ -6,14 +6,17 @@
 <title>Travel Route Animator — 無料で作る旅行ルート動画</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..900;1,9..144,400..900&family=Space+Grotesk:wght@400;500;700&family=Shippori+Mincho:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..900;1,9..144,400..900&family=Space+Grotesk:wght@400;500;700&family=Shippori+Mincho:wght@500;700&family=IBM+Plex+Mono:wght@400;600&family=Caveat:wght@500;700&family=Oswald:wght@400;600&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@5.23.0/dist/maplibre-gl.css" rel="stylesheet">
 <script src="https://unpkg.com/maplibre-gl@5.23.0/dist/maplibre-gl.js"></script>
 <style>
   :root{
-    --paper:#f3ead8; --paper-2:#ece0c6; --paper-3:#e2d3b2;
-    --green:#14452f; --green-soft:#1d5c3e; --red:#c73e2e; --blue:#2b4c9b;
+    /* default theme: Railway Poster (JS applyTheme() rewrites these) */
+    --paper:#f3ead8; --paper-2:#ece0c6; --paper-3:#e2d3b2; --field:#fbf6e9;
+    --green:#14452f; --green-soft:#1d5c3e; --red:#c73e2e; --blue:#d9a441;
     --ink:#2a2620; --ink-soft:#6b6151; --hair:rgba(20,69,47,.28);
+    --shadow:rgba(20,69,47,.35); --bg:#101a14;
+    --on-dark:#fdf6e7; --on-dark-soft:#f0c9a8;
     --serif:"Fraunces","Shippori Mincho",Georgia,serif;
     --grot:"Space Grotesk","Hiragino Sans","Noto Sans JP",sans-serif;
     --mincho:"Shippori Mincho","Hiragino Mincho ProN",serif;
@@ -22,7 +25,7 @@
   html,body{
     margin:0;padding:0;width:100%;height:100dvh;position:fixed;inset:0;
     overflow:hidden;overscroll-behavior:none;
-    font-family:var(--grot);background:#101a14;color:var(--ink);
+    font-family:var(--grot);background:var(--bg);color:var(--ink);
   }
   #map{position:fixed;inset:0;touch-action:none}
   #map canvas{outline:none}
@@ -35,16 +38,28 @@
     position:fixed;z-index:5;overflow:hidden;
     top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));
     width:356px;max-width:calc(100vw - 20px);
-    max-height:calc(100dvh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height:calc(100dvh - 225px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     display:flex;flex-direction:column;
     background:var(--paper);color:var(--ink);
     border:1.5px solid var(--green);border-radius:6px;
-    box-shadow:7px 7px 0 rgba(20,69,47,.35);
+    box-shadow:7px 7px 0 var(--shadow);
   }
   .panel-head{
-    position:relative;z-index:1;display:flex;align-items:baseline;gap:10px;
-    padding:12px 14px 9px;border-bottom:1px solid var(--hair);flex:none;
+    position:relative;z-index:1;
+    padding:14px 14px 7px;flex:none;touch-action:none; /* swipe-to-close zone */
+    border-bottom:1.5px dashed var(--hair); /* ticket perforation */
   }
+  .panel-head::before,.panel-head::after{
+    content:"";position:absolute;bottom:-9px;width:16px;height:16px;border-radius:50%;
+    background:var(--bg);border:1.5px solid var(--green);z-index:2;
+  }
+  .panel-head::before{left:-9px}
+  .panel-head::after{right:-9px}
+  .panel-head-row{display:flex;align-items:baseline;gap:10px}
+  .panel-head .ticon{width:27px;height:27px;flex:none;align-self:center;color:var(--red)}
+  /* top handle sits centred under the title, not above it */
+  #panelHandle{position:static;transform:none;margin:9px auto 1px}
+  .panel-head .serial{letter-spacing:.18em;color:var(--ink-soft);font-weight:500}
   .panel-head .kicker{
     font-size:9px;letter-spacing:.34em;text-transform:uppercase;color:var(--red);font-weight:700;
   }
@@ -63,6 +78,12 @@
     touch-action:pan-y;overscroll-behavior:contain;
     padding:12px 14px 14px;scrollbar-width:thin;
   }
+  /* drag handle pill (swipe / tap to open-close) */
+  .drag-handle{
+    position:absolute;top:7px;left:50%;transform:translateX(-50%);z-index:3;
+    width:48px;height:5px;border-radius:99px;background:var(--ink-soft);opacity:.55;
+    touch-action:none;cursor:grab;
+  }
   body.panel-closed .panel-body{display:none}
   body.panel-closed .panel{max-height:none}
   body.preview .panel{display:none}
@@ -73,7 +94,7 @@
   .projbar .row2{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap;align-items:center}
   #saveState{margin-left:auto;font-size:10px;letter-spacing:.12em;color:var(--ink-soft)}
   #projInline{margin-top:9px;padding:9px;border:1px dashed var(--green);border-radius:4px;
-    background:rgba(243,234,216,.75);font-size:13px;color:var(--ink)}
+    background:var(--paper-2);font-size:13px;color:var(--ink)}
   #projInline[hidden]{display:none}
   #projInline .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   #projInline input{flex:1;min-width:120px}
@@ -81,7 +102,7 @@
   #toast{position:fixed;left:50%;transform:translateX(-50%);z-index:30;
     bottom:calc(170px + env(safe-area-inset-bottom));max-width:calc(100vw - 32px);
     background:var(--paper);color:var(--ink);border:1.5px solid var(--green);border-radius:4px;
-    box-shadow:6px 6px 0 rgba(20,69,47,.4);padding:10px 14px;font-size:13px;line-height:1.6;
+    box-shadow:6px 6px 0 var(--shadow);padding:10px 14px;font-size:13px;line-height:1.6;
     display:none;text-align:center}
   #shareBox{margin-top:9px}
   #shareBox[hidden]{display:none}
@@ -96,9 +117,9 @@
   /* form controls */
   input[type="text"],input[type="number"],input[type="date"],select{
     min-width:0;padding:8px 9px;border:1px solid var(--hair);border-radius:3px;
-    background:#fbf6e9;color:var(--ink);font-family:var(--grot);font-size:16px;outline:none;
+    background:var(--field);color:var(--ink);font-family:var(--grot);font-size:16px;outline:none;
   }
-  input:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 2px rgba(20,69,47,.18)}
+  input:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 2px var(--hair)}
   select{font-size:14px}
   button{
     border:1.5px solid var(--green);border-radius:3px;padding:9px 14px;cursor:pointer;
@@ -106,7 +127,7 @@
     font-family:var(--grot);font-size:12px;font-weight:700;letter-spacing:.16em;white-space:nowrap;
   }
   button.secondary{background:transparent;color:var(--green)}
-  button.red{background:var(--red);border-color:var(--red);color:#fdf6e7}
+  button.red{background:var(--red);border-color:var(--red);color:var(--on-dark)}
   button:disabled{opacity:.4;cursor:default}
   button.mini{padding:4px 8px;font-size:11px;letter-spacing:.06em;background:transparent;color:var(--green);border-width:1px}
   button.mini:hover{background:var(--paper-2)}
@@ -133,7 +154,7 @@
   #route .editor input{font-size:16px;padding:7px 9px;text-transform:none;letter-spacing:0}
   #route li.leg{
     display:flex;align-items:center;gap:6px;flex-wrap:wrap;
-    margin-left:9px;padding:6px 0 6px 18px;border-left:2px dotted rgba(199,62,46,.55);
+    margin-left:9px;padding:6px 0 6px 18px;border-left:2px dotted color-mix(in srgb,var(--red) 55%,transparent);
     font-size:11px;color:var(--ink-soft);
   }
   #route li.leg select{padding:5px 6px;font-size:14px}
@@ -142,10 +163,10 @@
   #route li.insertRow{list-style:none;display:flex;justify-content:center;padding:1px 0}
   .insertBtn{
     width:22px;height:22px;padding:0;border-radius:50%;line-height:1;
-    background:var(--paper);color:var(--red);border:1px solid rgba(199,62,46,.6);
+    background:var(--paper);color:var(--red);border:1px solid color-mix(in srgb,var(--red) 60%,transparent);
     font-size:14px;font-weight:400;letter-spacing:0;opacity:.55;
   }
-  .insertBtn:hover{opacity:1;background:var(--red);color:#fdf6e7}
+  .insertBtn:hover{opacity:1;background:var(--red);color:var(--on-dark)}
   /* inline search */
   li.searchRow{list-style:none;padding:10px 2px 4px}
   li.searchRow.inserting{
@@ -159,7 +180,7 @@
   .searchRow input{flex:1;font-family:var(--serif);font-size:17px}
   .results{margin-top:7px;display:grid;gap:5px}
   .results button{
-    text-align:left;background:#fbf6e9;color:var(--ink);border:1px solid var(--hair);
+    text-align:left;background:var(--field);color:var(--ink);border:1px solid var(--hair);
     font-weight:400;letter-spacing:0;white-space:normal;padding:8px 10px;line-height:1.35;
   }
   .results button b{font-family:var(--serif);font-size:16px;color:var(--green)}
@@ -188,106 +209,250 @@
   .opt input[type="text"]{flex:1.2;font-family:var(--serif);font-size:16px}
   .opt input[type="number"]{width:82px}
   .opt input[type="range"]{width:128px;accent-color:var(--red)}
-  .opt input[type="color"]{width:50px;height:32px;border:1px solid var(--hair);background:#fbf6e9;padding:2px;border-radius:3px}
+  .opt input[type="color"]{width:50px;height:32px;border:1px solid var(--hair);background:var(--field);padding:2px;border-radius:3px}
   .opt input[type="checkbox"]{width:20px;height:20px;accent-color:var(--green)}
   .opt input[type="file"]{max-width:175px;font-size:12px}
   .opt .val{font-variant-numeric:tabular-nums;color:var(--red);font-weight:700;min-width:34px;text-align:right}
   .opt .note{font-size:11.5px;line-height:1.7;color:var(--ink-soft);margin:0;font-family:var(--mincho)}
   .opt .warn{
-    font-size:11.5px;line-height:1.7;color:#7c2418;background:rgba(199,62,46,.1);
-    border:1px solid rgba(199,62,46,.45);border-radius:4px;padding:8px 10px;margin:0;display:none;
+    font-size:11.5px;line-height:1.7;color:var(--red);
+    background:color-mix(in srgb,var(--red) 10%,transparent);
+    border:1px solid color-mix(in srgb,var(--red) 45%,transparent);
+    border-radius:4px;padding:8px 10px;margin:0;display:none;
   }
+  /* theme swatches */
+  #themeSwatches{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px}
+  #themeSwatches button{
+    display:flex;align-items:center;gap:8px;text-align:left;white-space:normal;
+    background:var(--field);color:var(--ink);border:1px solid var(--hair);
+    padding:7px 9px;letter-spacing:0;font-weight:400;border-radius:4px;
+  }
+  #themeSwatches button.active{border:1.5px solid var(--green);
+    box-shadow:3px 3px 0 var(--shadow)}
+  #themeSwatches .chips{display:flex;flex:none}
+  #themeSwatches .chips i{width:13px;height:20px;display:block;border:1px solid rgba(0,0,0,.18)}
+  #themeSwatches .chips i:first-child{border-radius:3px 0 0 3px}
+  #themeSwatches .chips i:last-child{border-radius:0 3px 3px 0}
+  #themeSwatches b{display:block;font-family:var(--serif);font-size:13.5px;color:var(--green);line-height:1.15}
+  #themeSwatches span{font-size:10px;color:var(--ink-soft);letter-spacing:.06em}
+  /* font sets */
+  #fontSets{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px}
+  #fontSets button{
+    text-align:left;white-space:normal;background:var(--field);color:var(--ink);
+    border:1px solid var(--hair);padding:8px 10px;letter-spacing:0;font-weight:400;border-radius:4px;
+  }
+  #fontSets button.active{border:1.5px solid var(--green);box-shadow:3px 3px 0 var(--shadow)}
+  #fontSets .sample{display:block;font-size:19px;line-height:1.25;color:var(--green)}
+  #fontSets b{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);margin-top:3px}
+  #fontSets span.jp{font-size:10px;color:var(--ink-soft)}
   /* ---------- bottom controls ---------- */
   .controls{
     position:fixed;z-index:6;overflow:hidden;
     left:50%;transform:translateX(-50%);
     bottom:calc(10px + env(safe-area-inset-bottom));
     width:min(720px,calc(100vw - 20px));
-    padding:11px 14px 12px;background:var(--paper);color:var(--ink);
+    padding:19px 14px 12px;background:var(--paper);color:var(--ink);
     border:1.5px solid var(--green);border-radius:6px;
-    box-shadow:7px 7px 0 rgba(20,69,47,.35);
+    box-shadow:7px 7px 0 var(--shadow);
     touch-action:pan-y;overscroll-behavior:contain;
+    transition:transform .28s ease;
+  }
+  /* swipe down hides the bottom bar; a small tab brings it back */
+  body.controls-closed .controls{transform:translate(-50%,calc(100% + 28px))}
+  #ticketBar,#nowComment{touch-action:none} /* swipe-to-close zone */
+  #controlsTab{
+    position:fixed;z-index:6;left:50%;
+    bottom:calc(10px + env(safe-area-inset-bottom));
+    transform:translate(-50%,160%);visibility:hidden;
+    transition:transform .28s ease,visibility 0s .28s;
+    display:flex;align-items:center;justify-content:center;
+    padding:11px 26px;background:var(--paper);color:var(--green);
+    border:1.5px solid var(--green);border-radius:6px;
+    box-shadow:5px 5px 0 var(--shadow);cursor:pointer;
+    touch-action:none;
+  }
+  #controlsTab .drag-handle{position:static;transform:none}
+  body.controls-closed #controlsTab{
+    transform:translate(-50%,0);visibility:visible;
+    transition:transform .28s ease;
   }
   .controls>*{position:relative;z-index:1}
-  #nowPlace{
-    font-family:var(--serif);font-size:19px;font-weight:620;color:var(--green);
-    margin:0 2px 1px;min-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  /* boarding-pass fields */
+  #ticketBar{display:flex;align-items:flex-end;gap:12px;margin:0 2px 2px;min-height:46px}
+  #ticketBar .fld{min-width:0}
+  #ticketBar .fld.grow{flex:1}
+  #ticketBar .cap{font-size:8.5px;font-weight:700;letter-spacing:.32em;color:var(--red)}
+  #ticketBar .big{
+    font-family:var(--serif);font-size:21px;font-weight:640;color:var(--green);line-height:1.12;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  #ticketBar .arrow{font-family:var(--serif);font-size:19px;color:var(--red);padding-bottom:2px;flex:none}
+  #ticketBar .meta{text-align:right;flex:none}
+  #ticketBar .meta .v{
+    font-size:12px;font-weight:700;letter-spacing:.14em;color:var(--ink);
+    font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.5;
   }
   #nowComment{font-family:var(--mincho);font-size:12.5px;color:var(--ink-soft);margin:0 2px 7px;min-height:16px}
   .controls .row{display:flex;align-items:center;gap:11px}
   #playBtn{
     width:46px;height:46px;flex:none;border-radius:50%;padding:0;
-    background:var(--red);border-color:var(--red);color:#fdf6e7;font-size:16px;letter-spacing:0;
+    background:var(--red);border-color:var(--red);color:var(--on-dark);
+    display:flex;align-items:center;justify-content:center;
   }
+  #playBtn svg{width:20px;height:20px;display:block}
+  .mini svg{width:13px;height:13px;display:block}
+  .insertBtn svg{width:13px;height:13px;display:block;margin:auto}
+  #ticketBar .arrow svg{width:20px;height:20px;display:block}
   #seek{flex:1;accent-color:var(--red);min-width:0}
   #clock{font-size:11px;color:var(--ink-soft);font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.08em}
-  .controls .actions{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap;align-items:center}
-  body.preview .controls .actions,body.preview #nowPlace,body.preview #nowComment{display:none}
+  .controls .actions{
+    display:flex;gap:7px;margin-top:10px;padding-top:10px;flex-wrap:wrap;align-items:center;
+    border-top:1.5px dashed var(--hair); /* perforated stub line */
+  }
+  body.preview .controls .actions,body.preview #nowComment{display:none}
   #exitPreviewBtn{display:none}
   body.preview #exitPreviewBtn{display:inline-block}
-  /* date bar : bottom of the video frame */
-  #dateBar{
-    position:fixed;z-index:4;left:50%;transform:translateX(-50%);
-    bottom:calc(132px + env(safe-area-inset-bottom));
-    font-family:var(--grot);font-size:13px;font-weight:700;letter-spacing:.42em;text-indent:.42em;
-    color:#fdf6e7;text-shadow:0 1px 10px rgba(0,0,0,.75);pointer-events:none;
-    opacity:0;transition:opacity .5s;white-space:nowrap;
-  }
-  #dateBar.show{opacity:1}
-  body.preview #dateBar{bottom:calc(96px + env(safe-area-inset-bottom))}
-  .credit{
-    position:fixed;z-index:4;pointer-events:none;text-align:right;
-    right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));
-    max-width:44vw;font-size:9.5px;line-height:1.5;letter-spacing:.04em;
-    color:rgba(253,246,231,.85);text-shadow:0 1px 6px rgba(0,0,0,.8);
-  }
+  .creditline{font-size:9px;letter-spacing:.05em;color:var(--ink-soft);line-height:1.5}
   /* title / outro : editorial card composition */
   #titleOverlay,#outro{
     position:fixed;inset:0;z-index:3;display:none;pointer-events:none;
     align-items:center;justify-content:center;text-align:center;padding:24px;
   }
   #titleOverlay .kicker{
-    font-size:11px;font-weight:700;letter-spacing:.5em;text-indent:.5em;color:#f0c9a8;
+    font-size:11px;font-weight:700;letter-spacing:.5em;text-indent:.5em;color:var(--on-dark-soft);
     text-shadow:0 1px 12px rgba(0,0,0,.8);margin-bottom:14px;
   }
   #titleOverlay .t{
     font-family:var(--serif);font-weight:640;font-size:clamp(40px,9vw,76px);line-height:1.04;
-    color:#fdf6e7;letter-spacing:.01em;text-shadow:0 3px 30px rgba(0,0,0,.85);
+    color:var(--on-dark);letter-spacing:.01em;text-shadow:0 3px 30px rgba(0,0,0,.85);
   }
   #titleOverlay .rule{width:74px;height:3px;background:var(--red);margin:20px auto 14px}
   #titleOverlay .dates{
-    font-size:12px;font-weight:700;letter-spacing:.42em;text-indent:.42em;color:#fdf6e7;
+    font-size:12px;font-weight:700;letter-spacing:.42em;text-indent:.42em;color:var(--on-dark);
     text-shadow:0 1px 12px rgba(0,0,0,.85);
   }
-  #outro{align-items:flex-end;padding-bottom:19dvh}
+  #titleOverlay .creditline{
+    position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));
+    color:var(--on-dark);opacity:.72;text-shadow:0 1px 8px rgba(0,0,0,.85);
+  }
+  /* outro : a simple boarding ticket. Normal flow only — main block on
+     top, perforated stub strip along the bottom — so nothing can overlap
+     on a narrow portrait phone. */
+  #outro{align-items:flex-end;
+    padding:12px 12px max(19dvh,calc(150px + env(safe-area-inset-bottom)))}
   #outro .card{
     position:relative;overflow:hidden;background:var(--paper);color:var(--ink);
-    border:1.5px solid var(--green);border-radius:6px;
-    box-shadow:8px 8px 0 rgba(20,69,47,.4);padding:20px 30px 17px;max-width:calc(100vw - 32px);
+    border:1.5px solid var(--green);border-radius:8px;text-align:center;
+    box-shadow:8px 8px 0 var(--shadow);
+    width:min(560px,calc(100vw - 24px));
+    max-height:calc(100dvh - 176px);
+    display:flex;flex-direction:column;
   }
   #outro .card>*{position:relative;z-index:1}
-  #outro .kicker{font-size:9px;font-weight:700;letter-spacing:.42em;text-indent:.42em;color:var(--red);margin-bottom:8px}
-  #outro .nums{display:flex;gap:30px;justify-content:center;flex-wrap:wrap}
-  #outro b{display:block;font-family:var(--serif);font-size:clamp(26px,6vw,42px);font-weight:650;color:var(--green);font-variant-numeric:tabular-nums;line-height:1.05}
-  #outro span{font-size:9px;letter-spacing:.26em;color:var(--ink-soft);font-weight:700}
-  #outro .brand{margin-top:12px;font-family:var(--serif);font-style:italic;font-weight:600;font-size:21px;color:var(--ink)}
-  #outro .dates{margin-top:5px;font-size:10.5px;font-weight:700;letter-spacing:.36em;text-indent:.36em;color:var(--ink-soft)}
-  #outroClose{position:absolute;top:6px;right:6px;z-index:2;pointer-events:auto;
-    border:0;background:transparent;color:var(--ink-soft);font-size:12px;font-weight:700;
-    letter-spacing:.14em;padding:8px 10px;cursor:pointer;font-family:var(--grot)}
+  #outro .main{padding:18px 20px 14px;min-width:0}
+  #outro .bp-title{font-size:13px;font-weight:700;letter-spacing:.34em;text-indent:.34em;
+    color:var(--green);white-space:nowrap}
+  #outro .bp-journey{font-family:var(--serif);font-weight:640;color:var(--ink);
+    font-size:clamp(24px,7vw,34px);line-height:1.15;margin-top:8px;
+    overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:2;
+    -webkit-box-orient:vertical;overflow:hidden}
+  #outro .bp-date{margin-top:7px;font-size:10.5px;font-weight:700;
+    letter-spacing:.3em;text-indent:.3em;color:var(--ink-soft)}
+  #outro .bp-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:10px;border-top:1px solid var(--hair);margin-top:14px;padding-top:12px}
+  #outro .bp-fields .cap{font-size:8.5px;font-weight:700;letter-spacing:.24em;
+    text-indent:.24em;color:var(--red);white-space:nowrap}
+  #outro .bp-fields .v{font-size:clamp(14px,4.2vw,19px);font-weight:700;color:var(--ink);
+    margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #outro .creditline{margin-top:12px}
+  #outro .stub{
+    position:relative;border-top:1.5px dashed var(--hair); /* perforation */
+    padding:12px 20px 14px;
+  }
+  #outro .notch{position:absolute;top:-9px;width:18px;height:18px;border-radius:50%;
+    background:var(--bg);border:1.5px solid var(--green)}
+  #outro .notch.l{left:-10px}
+  #outro .notch.r{right:-10px}
+  #outro .stub-row{display:flex;align-items:center;gap:16px}
+  #outroBarcode{flex:1 1 0;min-width:0;display:flex;align-items:stretch;height:44px}
+  #outroBarcode i{display:block;background:var(--ink)}
+  #outro .stub-meta{flex:none;text-align:right}
+  #outro .serial{font-size:10px;letter-spacing:.18em;color:var(--ink-soft);
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  #outro .admit{margin-top:5px;font-size:8px;font-weight:700;letter-spacing:.24em;
+    color:var(--red);white-space:nowrap}
+  #outroClose{position:absolute;top:4px;right:4px;z-index:2;pointer-events:auto;
+    border:0;background:var(--paper);color:var(--ink-soft);font-size:11px;font-weight:700;
+    letter-spacing:.14em;padding:6px 8px;cursor:pointer;font-family:var(--grot);border-radius:4px}
+  /* passport page */
+  #passportView{
+    position:fixed;inset:0;z-index:15;display:none;overflow-y:auto;
+    touch-action:pan-y;overscroll-behavior:contain;
+    background:var(--paper);color:var(--ink);
+    padding:calc(18px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));
+  }
+  #passportView.open{display:block}
+  #passportView .guilloche{
+    position:absolute;inset:0;pointer-events:none;opacity:.5;
+    background:
+      repeating-radial-gradient(circle at 18% 12%,transparent 0 26px,var(--hair) 26px 27px,transparent 27px 54px),
+      repeating-radial-gradient(circle at 84% 88%,transparent 0 26px,var(--hair) 26px 27px,transparent 27px 54px),
+      repeating-radial-gradient(circle at 50% 55%,transparent 0 34px,var(--hair) 34px 35px,transparent 35px 68px);
+    -webkit-mask-image:linear-gradient(#000,#000);
+            mask-image:linear-gradient(#000,#000);
+  }
+  #passportView .inner{position:relative;z-index:1;max-width:760px;margin:0 auto}
+  #passportView .pp-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;
+    border-bottom:2px solid var(--green);padding-bottom:12px}
+  #passportView .pp-kicker{font-size:9px;font-weight:700;letter-spacing:.44em;color:var(--red)}
+  #passportView h2{margin:4px 0 0;font-family:var(--serif);font-size:34px;font-weight:680;
+    letter-spacing:.14em;color:var(--green);line-height:1}
+  #passportView .pp-count{margin-top:7px;font-size:11px;font-weight:700;letter-spacing:.3em;color:var(--ink-soft)}
+  #passportView .pp-actions{margin-left:auto;display:flex;gap:7px;flex-wrap:wrap}
+  #passportStamps{display:flex;flex-wrap:wrap;gap:26px 20px;justify-content:center;
+    padding:34px 4px 10px}
+  .pp-stamp{
+    flex:none;width:196px;min-height:138px;padding:9px;
+    display:flex;align-items:center;justify-content:center;text-align:center;
+    mix-blend-mode:multiply;opacity:.92;
+  }
+  .pp-stamp .in{border:1.4px solid currentColor;width:100%;height:100%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:12px 10px;gap:3px}
+  .pp-stamp.shape-rect{border:2.6px solid currentColor;border-radius:7px}
+  .pp-stamp.shape-rect .in{border-radius:4px}
+  .pp-stamp.shape-oval{border:2.6px solid currentColor;border-radius:50%;width:216px;min-height:150px}
+  .pp-stamp.shape-oval .in{border-radius:50%}
+  .pp-stamp.shape-circle{border:2.6px solid currentColor;border-radius:50%;width:168px;min-height:168px}
+  .pp-stamp.shape-circle .in{border-radius:50%}
+  .pp-stamp.shape-diamond{width:196px;min-height:196px;padding:0;position:relative}
+  .pp-stamp.shape-diamond svg.frame{position:absolute;inset:0;width:100%;height:100%}
+  .pp-stamp.shape-diamond .in{border:0;position:relative;padding:34px 30px}
+  .pp-stamp.shape-triangle{width:208px;min-height:168px;padding:0;position:relative}
+  .pp-stamp.shape-triangle svg.frame{position:absolute;inset:0;width:100%;height:100%}
+  .pp-stamp.shape-triangle .in{border:0;position:relative;padding:58px 30px 14px}
+  .pp-stamp .motif{opacity:.8;line-height:0}
+  .pp-stamp .motif svg{width:30px;height:30px;display:block}
+  .pp-stamp .country{font-family:var(--serif);font-weight:700;font-size:19px;
+    letter-spacing:.16em;text-transform:uppercase;line-height:1.15}
+  .pp-stamp .cities{font-size:10.5px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;line-height:1.5}
+  .pp-stamp .arr{font-size:9px;font-weight:700;letter-spacing:.44em;text-indent:.44em}
+  .pp-stamp .dt{font-size:11px;font-weight:700;letter-spacing:.26em;text-indent:.26em}
+  #passportView .pp-note{font-size:11.5px;line-height:1.7;color:var(--ink-soft);
+    font-family:var(--mincho);text-align:center;margin-top:16px}
   /* export dialog */
   #exportBox{
     position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;
-    background:rgba(13,26,18,.66);padding:18px;
+    background:rgba(10,14,12,.66);padding:18px;
   }
   #exportBox .card{
     position:relative;overflow:hidden;width:min(430px,calc(100vw - 36px));
     padding:24px;background:var(--paper);border:1.5px solid var(--green);border-radius:6px;
-    box-shadow:8px 8px 0 rgba(20,69,47,.45);text-align:center;color:var(--ink);
+    box-shadow:8px 8px 0 var(--shadow);text-align:center;color:var(--ink);
   }
   #exportBox .card>*{position:relative;z-index:1}
   #exportBox strong{font-family:var(--serif);font-size:21px;color:var(--green)}
-  #exportBarWrap{height:8px;border:1px solid var(--green);border-radius:99px;background:#fbf6e9;overflow:hidden;margin:17px 0 10px}
+  #exportBarWrap{height:8px;border:1px solid var(--green);border-radius:99px;background:var(--field);overflow:hidden;margin:17px 0 10px}
   #exportBar{height:100%;width:0%;background:var(--red);transition:width .15s}
   #exportMsg{font-size:12.5px;color:var(--ink-soft);line-height:1.7;font-family:var(--mincho)}
   @media (max-width:640px){
@@ -295,10 +460,14 @@
       top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));
       width:calc(100vw - 16px);max-height:46dvh;
     }
-    .credit{top:auto;bottom:calc(142px + env(safe-area-inset-bottom));right:8px;font-size:8.5px}
-    #dateBar{bottom:calc(150px + env(safe-area-inset-bottom));font-size:11.5px}
-    body.preview #dateBar{bottom:calc(104px + env(safe-area-inset-bottom))}
     .controls{width:calc(100vw - 16px)}
+    #ticketBar .big{font-size:17px}
+    #ticketBar{gap:8px}
+    #outro .main{padding:15px 16px 12px}
+    #outro .bp-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+    #outro .stub{padding:11px 16px 12px}
+    #outroBarcode{height:40px}
+    #passportStamps{gap:20px 12px}
   }
 </style>
 </head>
@@ -306,12 +475,20 @@
 <div id="map"></div>
 
 <section class="panel grain" id="panel">
-  <div class="panel-head">
+  <div class="panel-head" id="panelHead">
+    <div class="panel-head-row">
+    <svg class="ticon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+      <path d="M13 5v2"/><path d="M13 11v2"/><path d="M13 17v2"/>
+    </svg>
     <div>
-      <div class="kicker">Save the route</div>
+      <div class="kicker">Save the route <span class="serial" id="panelSerial"></span></div>
       <h1>Travel <em>Route</em> Animator</h1>
     </div>
     <button id="panelToggle" type="button">閉じる −</button>
+    </div>
+    <div class="drag-handle" id="panelHandle" title="上にスワイプで閉じる／下にスワイプで開く" aria-hidden="true"></div>
   </div>
   <div class="panel-body">
     <div class="projbar">
@@ -323,8 +500,8 @@
         <button class="mini" id="projDup" type="button">複製</button>
         <button class="mini" id="projRename" type="button">名前変更</button>
         <button class="mini" id="projDelete" type="button">削除</button>
-        <button class="mini" id="projExport" type="button">JSON保存</button>
-        <button class="mini" id="projImportBtn" type="button">JSON読込</button>
+        <button class="mini" id="projExport" type="button">バックアップを保存（JSON）</button>
+        <button class="mini" id="projImportBtn" type="button">バックアップを読み込む</button>
         <input type="file" id="projImportFile" accept="application/json,.json" hidden>
         <span id="saveState"></span>
       </div>
@@ -373,15 +550,24 @@
       <details open>
         <summary>デザイン</summary>
         <div class="fields">
-          <label><span>ルートラインの色</span><input type="color" id="optLineColor"></label>
+          <div><span style="font-size:13px">カラーテーマ<small style="display:block;color:var(--ink-soft);font-size:11px">画面・地名ラベル・ライン・アイコン・チケットに一括で効きます</small></span>
+            <div id="themeSwatches"></div></div>
+          <div><span style="font-size:13px">動画のフォント<small style="display:block;color:var(--ink-soft);font-size:11px">タイトル・地名ラベル・FROM/TO・最後のチケットに効きます</small></span>
+            <div id="fontSets"></div></div>
+          <label><span>地図スタイル<small>ロードマップ／ライトは地名入りの地図（OpenFreeMap）</small></span>
+            <select id="optMapStyle">
+              <option value="satellite">衛星画像</option>
+              <option value="satellite-dark">衛星画像（暗め）</option>
+              <option value="road">ロードマップ</option>
+              <option value="light">ライト（ミニマル）</option>
+            </select></label>
+          <label><span>ルートラインの色<small>既定はテーマ色。ここで選ぶと上書きされ、テーマを切り替えるとテーマ色に戻ります</small></span><input type="color" id="optLineColor"></label>
           <label><span>ラインの太さ</span><input type="range" id="optLineWidth" min="1.5" max="8" step="0.5"></label>
           <label><span>ラインの発光</span><input type="checkbox" id="optGlow"></label>
-          <label><span>未移動ルートを薄く表示</span><input type="checkbox" id="optUnvisited"></label>
+          <label><span>これからのルートを表示<small>通る予定の区間を点線で先に見せます。既定は非表示で、通った分だけ線が伸びます</small></span><input type="checkbox" id="optUnvisited"></label>
           <label><span>国旗を表示</span><input type="checkbox" id="optFlag"></label>
           <label><span>乗り物の大きさ</span><input type="range" id="optVehicleSize" min="0.6" max="1.8" step="0.1"></label>
           <label><span>地名ラベルの大きさ</span><input type="range" id="optLabelSize" min="0.7" max="1.6" step="0.1"></label>
-          <label><span>地球の表示</span>
-            <select id="optEarth"><option value="satellite">衛星画像</option><option value="dark">衛星画像（暗め）</option></select></label>
         </div>
       </details>
       <details>
@@ -399,6 +585,13 @@
       <details>
         <summary>書き出し・音楽</summary>
         <div class="fields">
+          <label><span>書き出し速度プリセット</span>
+            <select id="optExportPreset">
+              <option value="fast">高速（推奨）</option>
+              <option value="quality">高画質</option>
+              <option value="custom">カスタム</option>
+            </select></label>
+          <p class="note">高速 = 720p級・24fps・タイル待ち短め。書き出し前に地図タイルを先読みするので速い代わり、タイルが間に合わない一瞬だけ粗い地図が混ざることがあります。高画質 = 1080p級・30fps・タイル待ち長めで、その分かなり遅くなります。解像度やfpsを個別に変えるとカスタムになります。</p>
           <label><span>縦横比</span>
             <select id="optAspect"><option value="9:16">9:16（縦）</option><option value="16:9">16:9（横）</option><option value="1:1">1:1</option></select></label>
           <label><span>解像度</span>
@@ -406,41 +599,76 @@
           <label><span>音楽（プレビュー再生）</span><input type="file" id="optMusic" accept="audio/*"></label>
           <p class="note">音楽はプレビュー再生とWebM書き出しに使われます。MP4書き出しは現時点では無音です。</p>
           <p class="note">電車・高速鉄道・バス・車の経路は道路ルートによる推定経路です。実際の線路ではありません。取得できない区間は「推定（大圏）」と表示します。</p>
-          <p class="note">保存先はブラウザ内（localStorage）です。経路のキャッシュは上限付きで自動的に古いものから消えるので、ルート保存を圧迫しません。大事なルートはJSON保存でバックアップしてください。ファイルやアプリ内プレビューで開くと保存できない場合があります。その場合はブラウザで公開ページを開いてください。</p>
+          <p class="note">保存先はブラウザ内（localStorage）です。経路のキャッシュは上限付きで自動的に古いものから消えるので、ルート保存を圧迫しません。大事なルートは「バックアップを保存（JSON）」でファイルに残してください。ファイルやアプリ内プレビューで開くと保存できない場合があります。その場合はブラウザで公開ページを開いてください。</p>
+        </div>
+      </details>
+      <details>
+        <summary>クレジット・ライセンス</summary>
+        <div class="fields">
+          <p class="note">衛星画像: Sentinel-2 cloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0<br>
+          ロードマップ／ライト: OpenFreeMap © OpenMapTiles, Data © OpenStreetMap contributors<br>
+          場所検索・経路: © OpenStreetMap contributors / OSRM<br>
+          アイコン: Lucide (ISC License) ／ 地図描画: MapLibre GL JS (BSD-3-Clause) ／ フォント: Fraunces・Shippori Mincho・Space Grotesk・IBM Plex Mono・Caveat・Oswald (SIL OFL)</p>
+          <p class="note">クレジットは再生画面と動画の途中には出さず、この欄と、書き出した動画の冒頭・最後のフレームだけに入れています。衛星画像（CC BY 4.0）と地図データのライセンスで表示が必須なので、完全に消すことはできません。地図スタイルに合わせてクレジット表記も切り替わります。</p>
         </div>
       </details>
     </div>
   </div>
 </section>
 
-<div class="credit">Imagery: Sentinel-2 cloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0<br>Search &amp; routes: © OpenStreetMap contributors / OSRM</div>
-
 <div id="titleOverlay"><div>
   <div class="kicker">A JOURNEY, REMEMBERED</div>
   <div class="t" id="titleText"></div>
   <div class="rule"></div>
   <div class="dates" id="titleDates"></div>
-</div></div>
+</div>
+<div class="creditline" id="titleCredit"></div>
+</div>
 <div id="outro"><div class="card grain">
   <button id="outroClose" type="button" aria-label="旅のまとめを閉じる">閉じる ×</button>
-  <div class="kicker">THE JOURNEY IN NUMBERS</div>
-  <div class="nums" id="outroNums"></div>
-  <div class="brand" id="outroTitle"></div>
-  <div class="dates" id="outroDates"></div>
+  <div class="main">
+    <div class="bp-title">BOARDING PASS</div>
+    <div class="bp-journey" id="outroTitle"></div>
+    <div class="bp-date" id="outroDate"></div>
+    <div class="bp-fields" id="outroFields"></div>
+    <div class="creditline" id="outroCredit"></div>
+  </div>
+  <div class="stub">
+    <span class="notch l" aria-hidden="true"></span>
+    <span class="notch r" aria-hidden="true"></span>
+    <div class="stub-row">
+      <div id="outroBarcode" aria-hidden="true"></div>
+      <div class="stub-meta">
+        <div class="serial" id="outroSerial"></div>
+        <div class="admit">ADMIT ONE JOURNEY</div>
+      </div>
+    </div>
+  </div>
 </div></div>
-<div id="dateBar"></div>
 
-<section class="controls grain">
-  <div id="nowPlace">再生ボタンでプレビュー</div>
+<section class="controls grain" id="controls">
+  <div class="drag-handle" id="controlsHandle" title="下にスワイプで閉じる" aria-hidden="true"></div>
+  <div id="ticketBar">
+    <div class="fld grow"><div class="cap">FROM</div><div class="big" id="tkFrom">—</div></div>
+    <div class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></div>
+    <div class="fld grow"><div class="cap">TO</div><div class="big" id="tkTo">—</div></div>
+    <div class="fld meta">
+      <div class="cap">DATE</div><div class="v" id="tkDate">—</div>
+      <div class="cap">DISTANCE</div><div class="v" id="tkDist">—</div>
+    </div>
+  </div>
   <div id="nowComment"></div>
   <div class="row">
-    <button id="playBtn" aria-label="再生" type="button">▶</button>
+    <button id="playBtn" aria-label="再生" type="button"></button>
     <input type="range" id="seek" min="0" max="1000" value="0" aria-label="シーク">
     <span id="clock">0.0 / 0.0s</span>
     <button class="secondary" id="exitPreviewBtn" type="button">編集に戻る</button>
   </div>
   <div class="actions">
     <button class="secondary" id="previewBtn" type="button">プレビュー表示</button>
+    <button class="secondary" id="passportBtn" type="button">パスポート</button>
     <button class="secondary" id="resetBtn" type="button">サンプルに戻す</button>
     <button class="secondary" id="shareBtn" type="button">リンクをコピー</button>
     <button class="red" id="exportBtn" type="button">MP4動画を書き出す</button>
@@ -449,7 +677,29 @@
     <input type="text" id="shareUrl" readonly aria-label="共有リンク">
   </div>
 </section>
+<button id="controlsTab" type="button" aria-label="操作盤を開く">
+  <span class="drag-handle" aria-hidden="true"></span>
+</button>
 <div id="toast" role="status"></div>
+
+<section id="passportView" aria-label="パスポート">
+  <div class="guilloche" aria-hidden="true"></div>
+  <div class="inner">
+    <div class="pp-head">
+      <div>
+        <div class="pp-kicker">TRAVEL RECORD · 旅の記録</div>
+        <h2>PASSPORT</h2>
+        <div class="pp-count" id="passportCount"></div>
+      </div>
+      <div class="pp-actions">
+        <button class="secondary" id="passportPngBtn" type="button">PNG保存</button>
+        <button id="passportCloseBtn" type="button">閉じる</button>
+      </div>
+    </div>
+    <div id="passportStamps"></div>
+    <p class="pp-note">現在のルートに含まれる国ごとにスタンプを押しています。国名が空の地点は、地点の「編集」から国を入力すると反映されます。スタンプは実在の入国スタンプを模したものではなく、旅の記録用のデザインです。</p>
+  </div>
+</section>
 
 <div id="exportBox"><div class="card grain">
   <strong>動画を書き出し中</strong>
@@ -491,13 +741,164 @@ const SAMPLE = [
 ].map(([name,lng,lat,country,flag,modeToNext]) =>
   ({name,lng,lat,country,flag,modeToNext,staySec:null,comment:"",date:"",speedToNext:1}));
 
-const DEFAULT_OPTIONS = {
-  title:"My Trip", duration:20000, customDurationSec:null, fps:30, pauseSec:0.45,
-  labelFade:"next", lineColor:"#c73e2e", lineWidth:3.5,
-  glow:true, unvisited:true, showFlag:true, vehicleSize:1, labelSize:1,
-  earth:"satellite", farZoom:1.8, nearZoom:6.4, zoomCurve:1,
-  aspect:"9:16", resolution:"1080"
+// Colour themes (~10). One palette drives UI, labels, route line, icons,
+// title and the outro boarding pass, in preview and in the exported video.
+// Reference palettes supplied by the user keep their exact hexes for the
+// main/accent colours; paper/ink are tints/shades of the same hues so text
+// stays readable on both the satellite globe and the light road map.
+const THEMES = {
+  railway:{name:"Railway Poster", jp:"鉄道ポスター",
+    paper:"#f3ead8",paper2:"#ece0c6",paper3:"#e2d3b2",field:"#fbf6e9",
+    ink:"#2a2620",inkSoft:"#6b6151",primary:"#14452f",primarySoft:"#1d5c3e",
+    accent:"#c73e2e",accent2:"#d9a441",line:"#c73e2e",casing:"#f3ead8",
+    bg:"#101a14",onDark:"#fdf6e7",onDarkSoft:"#f0c9a8",
+    hair:"rgba(20,69,47,.28)",shadow:"rgba(20,69,47,.35)"},
+  monarch:{name:"Muted Monarch", jp:"蝶の羽根",
+    paper:"#eee9c1",paper2:"#e2dcb4",paper3:"#d2c99c",field:"#f7f3da",
+    ink:"#3a230a",inkSoft:"#7a6a4d",primary:"#3a230a",primarySoft:"#5a3a1a",
+    accent:"#a4530c",accent2:"#8da28c",line:"#a4530c",casing:"#eee9c1",
+    bg:"#241708",onDark:"#eee9c1",onDarkSoft:"#c9d4c2",
+    hair:"rgba(58,35,10,.30)",shadow:"rgba(58,35,10,.38)"},
+  darlington:{name:"Darlington", jp:"ミントと蜜蝋",
+    paper:"#f7efdd",paper2:"#e6e7d2",paper3:"#d8dcc0",field:"#fdf8ec",
+    ink:"#4a352c",inkSoft:"#8a7264",primary:"#78574d",primarySoft:"#8f6a5e",
+    accent:"#d44720",accent2:"#e9a752",line:"#d44720",casing:"#f7efdd",
+    bg:"#2b211c",onDark:"#fdf3e0",onDarkSoft:"#accab2",
+    hair:"rgba(120,87,77,.30)",shadow:"rgba(120,87,77,.35)"},
+  galapagos:{name:"Galápagos", jp:"溶岩と海鳥",
+    paper:"#eef0ea",paper2:"#dde3da",paper3:"#c7d0c4",field:"#f7f9f5",
+    ink:"#2e3033",inkSoft:"#61635e",primary:"#2e3033",primarySoft:"#45484b",
+    accent:"#cc5433",accent2:"#1ea3a1",line:"#cc5433",casing:"#eef0ea",
+    bg:"#191b1c",onDark:"#f2f4f0",onDarkSoft:"#9fd8d6",
+    hair:"rgba(46,48,51,.28)",shadow:"rgba(46,48,51,.35)"},
+  sinopia:{name:"Sinopia", jp:"朱とカリビアン",
+    paper:"#e0ddae",paper2:"#d2cf9c",paper3:"#beb982",field:"#efedcb",
+    ink:"#22393b",inkSoft:"#5f7370",primary:"#336467",primarySoft:"#417a7e",
+    accent:"#d7340b",accent2:"#8aa583",line:"#d7340b",casing:"#e0ddae",
+    bg:"#16282a",onDark:"#e0ddae",onDarkSoft:"#f2b49a",
+    hair:"rgba(51,100,103,.32)",shadow:"rgba(51,100,103,.38)"},
+  berry:{name:"Berry Noir", jp:"ベリーと嵐",
+    paper:"#ece2d8",paper2:"#e0d2c4",paper3:"#c5b1a6",field:"#f6efe7",
+    ink:"#211718",inkSoft:"#6d5f58",primary:"#3c4755",primarySoft:"#4e5c6e",
+    accent:"#b00303",accent2:"#637687",line:"#b00303",casing:"#ece2d8",
+    bg:"#171213",onDark:"#f3ece4",onDarkSoft:"#c5b1a6",
+    hair:"rgba(60,71,85,.30)",shadow:"rgba(33,23,24,.38)"},
+  pastel:{name:"Pastel Riviera", jp:"淡い海岸",
+    paper:"#f4f7fa",paper2:"#e3edf5",paper3:"#c6d8e6",field:"#fbfdff",
+    ink:"#22384a",inkSoft:"#5d7488",primary:"#2a72a3",primarySoft:"#3d87ba",
+    accent:"#f97279",accent2:"#7fa8c4",line:"#e85a63",casing:"#f4f7fa",
+    bg:"#12222f",onDark:"#f4f7fa",onDarkSoft:"#c6d8e6",
+    hair:"rgba(42,114,163,.28)",shadow:"rgba(42,114,163,.32)"},
+  passport:{name:"Passport Ink", jp:"パスポートインク",
+    paper:"#f6f3ec",paper2:"#eae5d8",paper3:"#dcd4c2",field:"#fdfbf5",
+    ink:"#1d2733",inkSoft:"#5d6874",primary:"#1f3a5f",primarySoft:"#2a4d79",
+    accent:"#b7372f",accent2:"#1f7a72",line:"#b7372f",casing:"#f6f3ec",
+    bg:"#0e1620",onDark:"#f4f6f8",onDarkSoft:"#b9d6d2",
+    hair:"rgba(31,58,95,.28)",shadow:"rgba(31,58,95,.32)"},
+  mediterranean:{name:"Mediterranean", jp:"地中海",
+    paper:"#f6ecd7",paper2:"#eeddc0",paper3:"#e2cda6",field:"#fcf5e6",
+    ink:"#33302a",inkSoft:"#71675a",primary:"#1d5f7a",primarySoft:"#2a7391",
+    accent:"#c05f3c",accent2:"#7a7d3a",line:"#c05f3c",casing:"#f6ecd7",
+    bg:"#10222b",onDark:"#fdf6e7",onDarkSoft:"#f0cf9f",
+    hair:"rgba(29,95,122,.28)",shadow:"rgba(29,95,122,.32)"},
+  night:{name:"Night Train", jp:"夜行列車",
+    paper:"#efe6d4",paper2:"#e3d5ba",paper3:"#d2bf9c",field:"#f8f1e0",
+    ink:"#2b2118",inkSoft:"#6e5d4c",primary:"#3a2e24",primarySoft:"#4c3d30",
+    accent:"#7e2f3a",accent2:"#b08a3e",line:"#b08a3e",casing:"#efe6d4",
+    bg:"#171310",onDark:"#f3ead8",onDarkSoft:"#d9bc7f",
+    hair:"rgba(58,46,36,.30)",shadow:"rgba(58,46,36,.40)"}
 };
+// Video font sets. display = title / labels / ticket names,
+// body = fields and small print, jp = Japanese fallback + comments.
+// Latin-only families (Caveat, Oswald, IBM Plex Mono) fall back to a
+// Japanese face for kana/kanji.
+const FONT_SETS = {
+  editorial:{name:"Editorial Serif", jp:"編集セリフ",
+    display:'Fraunces,"Shippori Mincho",Georgia,serif',
+    body:'"Space Grotesk","Hiragino Sans","Noto Sans JP",sans-serif',
+    jp:'"Shippori Mincho","Hiragino Mincho ProN",serif',
+    load:['640 30px Fraunces','italic 600 30px Fraunces',
+          '700 20px "Shippori Mincho"','700 16px "Space Grotesk"']},
+  swiss:{name:"Swiss Sans", jp:"スイス・サンセリフ",
+    display:'"Space Grotesk","Hiragino Sans","Noto Sans JP",sans-serif',
+    body:'"Space Grotesk","Hiragino Sans","Noto Sans JP",sans-serif',
+    jp:'"Hiragino Sans","Noto Sans JP",sans-serif',
+    load:['700 30px "Space Grotesk"','500 20px "Space Grotesk"']},
+  typewriter:{name:"Typewriter", jp:"タイプライター",
+    display:'"IBM Plex Mono","Hiragino Sans","Noto Sans JP",monospace',
+    body:'"IBM Plex Mono","Hiragino Sans","Noto Sans JP",monospace',
+    jp:'"Hiragino Sans","Noto Sans JP",sans-serif',
+    load:['600 30px "IBM Plex Mono"','400 20px "IBM Plex Mono"']},
+  script:{name:"Script", jp:"手書きスクリプト",
+    display:'Caveat,"Shippori Mincho",cursive',
+    body:'"Space Grotesk","Hiragino Sans","Noto Sans JP",sans-serif',
+    jp:'"Shippori Mincho","Hiragino Mincho ProN",serif',
+    load:['700 34px Caveat','500 28px Caveat','700 20px "Shippori Mincho"']},
+  poster:{name:"Poster Condensed", jp:"ポスター・コンデンス",
+    display:'Oswald,"Hiragino Sans","Noto Sans JP",sans-serif',
+    body:'"Space Grotesk","Hiragino Sans","Noto Sans JP",sans-serif',
+    jp:'"Hiragino Sans","Noto Sans JP",sans-serif',
+    load:['600 30px Oswald','400 20px Oswald']},
+  mincho:{name:"Japanese Mincho", jp:"和文明朝",
+    display:'"Shippori Mincho","Hiragino Mincho ProN",serif',
+    body:'"Space Grotesk","Hiragino Sans","Noto Sans JP",sans-serif',
+    jp:'"Shippori Mincho","Hiragino Mincho ProN",serif',
+    load:['700 30px "Shippori Mincho"','500 20px "Shippori Mincho"']}
+};
+function fontSet(){ return FONT_SETS[options.fontSet] || FONT_SETS.editorial; }
+const DEFAULT_OPTIONS = {
+  title:"My Trip", duration:20000, customDurationSec:null, fps:24, pauseSec:0.45,
+  labelFade:"next", theme:"railway", fontSet:"editorial", lineColor:"", lineWidth:3.5,
+  glow:true, unvisited:false, showFlag:true, vehicleSize:1, labelSize:1,
+  mapStyle:"satellite", earth:"satellite", farZoom:1.8, nearZoom:6.4, zoomCurve:1,
+  aspect:"9:16", resolution:"720", exportPreset:"fast"
+};
+function theme(){ return THEMES[options.theme] || THEMES.railway; }
+// lineColor "" means "follow the theme"; picking a colour overrides it, and
+// switching theme resets it back to the theme colour.
+function effectiveLineColor(){ return options.lineColor || theme().line; }
+function hexToRgba(hex,a){
+  const n=parseInt(hex.slice(1),16);
+  return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;
+}
+function applyTheme(){
+  const th=theme(), r=document.documentElement.style;
+  r.setProperty("--paper",th.paper); r.setProperty("--paper-2",th.paper2);
+  r.setProperty("--paper-3",th.paper3); r.setProperty("--field",th.field);
+  r.setProperty("--green",th.primary); r.setProperty("--green-soft",th.primarySoft);
+  r.setProperty("--red",th.accent); r.setProperty("--blue",th.accent2);
+  r.setProperty("--ink",th.ink); r.setProperty("--ink-soft",th.inkSoft);
+  r.setProperty("--hair",th.hair); r.setProperty("--shadow",th.shadow);
+  r.setProperty("--bg",th.bg);
+  r.setProperty("--on-dark",th.onDark); r.setProperty("--on-dark-soft",th.onDarkSoft);
+  refreshMapImages();
+}
+// Vehicle/label icons are canvas images baked with theme colours and the
+// display font, so a theme or font change regenerates them.
+function refreshMapImages(){
+  if (typeof map==="undefined" || !map.getLayer || !map.getLayer("lines")) return;
+  for (const key of Object.keys(MODES)){
+    const id="veh-"+key;
+    if (map.hasImage(id)) map.removeImage(id);
+  }
+  makeVehicleIcons();
+  for (const id of [...labelImageIds]) if (map.hasImage(id)) map.removeImage(id);
+  labelImageIds.clear();
+  applyStyleOptions();
+  render._lineKey=null; render._labelKey=null; render._vehKey=null; render._faintKey=null;
+  render(playhead);
+}
+async function applyFontSet(){
+  const fs=fontSet(), r=document.documentElement.style;
+  r.setProperty("--serif",fs.display);
+  r.setProperty("--grot",fs.body);
+  r.setProperty("--mincho",fs.jp);
+  try {
+    await Promise.all(fs.load.map(spec=>document.fonts.load(spec)));
+    fontsReady=true;
+  } catch(e){}
+  refreshMapImages();
+}
 const $ = id => document.getElementById(id);
 const rad = d => d * Math.PI / 180;
 const deg = r => r * 180 / Math.PI;
@@ -507,6 +908,22 @@ const smooth = t => { t=clamp(t,0,1); return t*t*(3-2*t); };
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
   ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Inline Lucide-style SVG icons for UI chrome. Text glyphs like ▶ are
+// substituted with colour emoji on iOS, so buttons never use them.
+const SVG_ICONS={
+  play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg>',
+  pause:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
+  chevUp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>',
+  chevDown:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>'
+};
+const svgIcon = name => SVG_ICONS[name] || "";
+function setPlayIcon(isPlaying){
+  const btn=$("playBtn");
+  btn.innerHTML=svgIcon(isPlaying?"pause":"play");
+  btn.setAttribute("aria-label",isPlaying?"一時停止":"再生");
+}
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 let toastTimer=null;
 function showToast(msg){
@@ -580,9 +997,27 @@ function normalizePlace(p){
 }
 function normalizeOptions(o){
   const out={...DEFAULT_OPTIONS,...(o||{})};
-  // v2 default blue line -> v3 vermilion, only if user never changed it
-  if (out.lineColor==="#2f9dff") out.lineColor=DEFAULT_OPTIONS.lineColor;
+  // Old default line colours (v2 blue / v3 vermilion) become "follow theme";
+  // a colour the user actually picked is kept as an override.
+  if (out.lineColor==="#2f9dff" || out.lineColor==="#c73e2e") out.lineColor="";
   if (out.title==="MY TRIP") out.title=DEFAULT_OPTIONS.title;
+  if (out.theme==="sunset") out.theme="darlington"; // merged into Darlington in v5
+  if (!THEMES[out.theme]) out.theme="railway";
+  if (!FONT_SETS[out.fontSet]) out.fontSet="editorial";
+  // v4 stored earth:"satellite"|"dark"; v5 mapStyle adds road/light.
+  if (!o || !["satellite","satellite-dark","road","light"].includes(o.mapStyle))
+    out.mapStyle=(o&&o.earth==="dark") ? "satellite-dark" : "satellite";
+  if (!["fast","quality","custom"].includes(out.exportPreset)) out.exportPreset="fast";
+  // v5.2: the dashed upcoming route is hidden by default (it spoils where
+  // the journey goes next). Older saves carry unvisited:true as the old
+  // default, so reset it once; the flag makes a later opt-in stick.
+  if (o && o.futureRouteV52===undefined) out.unvisited=false;
+  out.futureRouteV52=true;
+  // v3 data has no export preset: move to the fast preset (720p / 24fps),
+  // since export speed was the complaint. Changeable in options.
+  if (o && o.exportPreset===undefined && (o.resolution!==undefined || o.fps!==undefined)){
+    out.exportPreset="fast"; out.resolution="720"; out.fps=24;
+  }
   return out;
 }
 function effectiveDurationMs(){
@@ -642,7 +1077,12 @@ function activateProject(id,rerender=true){
   options=normalizeOptions(p.options);
   openEditor=-1; insertAt=null; playhead=0;
   if (rerender){
-    syncOptionInputs(); applyStyleOptions(); rebuild(); render(0); renderProjectBar();
+    syncOptionInputs(); applyTheme(); applyFontSet();
+    rebuild(); render(0); renderProjectBar();
+    const wantRoad=options.mapStyle==="road" || options.mapStyle==="light";
+    const haveRoad=typeof map!=="undefined" && map.getLayer && !map.getLayer("sat");
+    if (wantRoad!==haveRoad) applyMapStyle();
+    else applyStyleOptions();
   }
   persistProjects();
 }
@@ -672,13 +1112,13 @@ function persistProjects(){
     }
     // Quota: the OSRM geometry cache is disposable — evict it and retry once
     // before telling the user anything. Project data always wins over cache.
-    try { localStorage.removeItem("tra-geom-v1"); } catch(_){}
+    try { localStorage.removeItem("tra-geom-v2"); } catch(_){}
     try {
       localStorage.setItem("tra-projects-v3",payload);
       return done();
     } catch(e2){
       $("saveState").textContent=
-        "保存できません（容量不足）。JSON保存でバックアップし、不要なルートを削除してください";
+        "保存できません（容量不足）。「バックアップを保存」でファイルに残し、不要なルートを削除してください";
       return false;
     }
   }
@@ -756,7 +1196,7 @@ $("projDelete").addEventListener("click",()=>{
 });
 $("projExport").addEventListener("click",()=>{
   const p=currentProject();
-  const payload={app:"travel-route-animator",version:3,
+  const payload={app:"travel-route-animator",version:4,
     project:{name:p.name,route,options}};
   downloadBlob(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),
     (p.name||"route").replace(/[^\w\- ]+/g,"")+".json");
@@ -774,160 +1214,188 @@ $("projImportFile").addEventListener("change",async e=>{
       route:r.map(normalizePlace),options:normalizeOptions(proj.options),
       updatedAt:Date.now()};
     projects.push(p); activateProject(p.id);
-  } catch(err){ showToast("読み込めなかった。JSONファイルの形式を確認してね。"); }
+  } catch(err){ showToast("読み込めなかった。バックアップファイル（JSON）の形式を確認してね。"); }
 });
 
 // ---------- map ----------
 let segments=[], totalMs=0, legs=[], playhead=0, playing=false, lastFrame=null;
+let pauseByPlace=[], travelByLeg=[];
 let exporting=false, exportCancelled=false, currentLabel="", currentComment="", currentDate="";
 let openEditor=-1, insertAt=null, fontsReady=false;
 let pendingFieldRebuild=false, routeListDeferred=false;
 
-const map = new maplibregl.Map({
-  container:"map", center:[55,38], zoom:1.5, attributionControl:false,
-  interactive:false, // camera is animation-controlled; no drag/pinch fighting
-  canvasContextAttributes:{preserveDrawingBuffer:true},
-  style:{
+// Basemaps: satellite (EOX Sentinel-2, CC BY 4.0) or a Google-Maps-like
+// road map / minimal light map from OpenFreeMap (free, no API key;
+// attribution: OpenFreeMap © OpenMapTiles, data © OpenStreetMap).
+// Our route/label/vehicle sources+layers are injected on top of whichever
+// base style is active; setStyle drops them, so they are rebuilt on every
+// switch and the icons re-registered in the style.load handler.
+function ourSources(){
+  const empty={type:"geojson",data:{type:"FeatureCollection",features:[]}};
+  return {faint:structuredClone(empty),glow:structuredClone(empty),
+          casing:structuredClone(empty),lines:structuredClone(empty),
+          labels:structuredClone(empty),vehicle:structuredClone(empty)};
+}
+function ourLayers(){
+  return [
+    {id:"faint",type:"line",source:"faint",
+      layout:{"line-cap":"round","line-join":"round"},
+      paint:{"line-color":theme().casing,"line-width":1.6,"line-opacity":0.32,"line-dasharray":[2,2.2]}},
+    {id:"glow",type:"line",source:"glow",
+      layout:{"line-cap":"round","line-join":"round"},
+      paint:{"line-color":effectiveLineColor(),"line-width":11,"line-opacity":0.28,"line-blur":5}},
+    {id:"casing",type:"line",source:"casing",
+      layout:{"line-cap":"round","line-join":"round"},
+      paint:{"line-color":theme().casing,"line-width":options.lineWidth+3,"line-opacity":0.92}},
+    {id:"lines",type:"line",source:"lines",
+      layout:{"line-cap":"round","line-join":"round"},
+      paint:{"line-color":effectiveLineColor(),"line-width":options.lineWidth,"line-opacity":0.98}},
+    {id:"labels",type:"symbol",source:"labels",
+      layout:{"icon-image":["get","icon"],"icon-anchor":"bottom","icon-offset":[0,-7],
+              "icon-size":["get","scale"],"icon-allow-overlap":true,"icon-ignore-placement":true},
+      paint:{"icon-opacity":["get","opacity"]}},
+    {id:"vehicle",type:"symbol",source:"vehicle",
+      layout:{"icon-image":["get","icon"],"icon-rotate":["get","bearing"],
+              "icon-rotation-alignment":"map","icon-size":options.vehicleSize,
+              "icon-allow-overlap":true,"icon-ignore-placement":true}}
+  ];
+}
+function satelliteStyle(){
+  return {
     version:8,
     glyphs:"https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
     sources:{
       satellite:{type:"raster",tileSize:256,maxzoom:14,
         tiles:["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg"],
         attribution:"Sentinel-2 cloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0"},
-      faint:{type:"geojson",data:{type:"FeatureCollection",features:[]}},
-      glow:{type:"geojson",data:{type:"FeatureCollection",features:[]}},
-      casing:{type:"geojson",data:{type:"FeatureCollection",features:[]}},
-      lines:{type:"geojson",data:{type:"FeatureCollection",features:[]}},
-      labels:{type:"geojson",data:{type:"FeatureCollection",features:[]}},
-      vehicle:{type:"geojson",data:{type:"FeatureCollection",features:[]}}
+      ...ourSources()
     },
     layers:[
-      {id:"bg",type:"background",paint:{"background-color":"#101a14"}},
+      {id:"bg",type:"background",paint:{"background-color":theme().bg}},
       {id:"sat",type:"raster",source:"satellite",
         paint:{"raster-opacity":0.97,"raster-saturation":-0.16,"raster-brightness-max":0.94}},
-      {id:"faint",type:"line",source:"faint",
-        layout:{"line-cap":"round","line-join":"round"},
-        paint:{"line-color":"#f3ead8","line-width":1.6,"line-opacity":0.32,"line-dasharray":[2,2.2]}},
-      {id:"glow",type:"line",source:"glow",
-        layout:{"line-cap":"round","line-join":"round"},
-        paint:{"line-color":options.lineColor,"line-width":11,"line-opacity":0.28,"line-blur":5}},
-      {id:"casing",type:"line",source:"casing",
-        layout:{"line-cap":"round","line-join":"round"},
-        paint:{"line-color":"#f3ead8","line-width":options.lineWidth+3,"line-opacity":0.92}},
-      {id:"lines",type:"line",source:"lines",
-        layout:{"line-cap":"round","line-join":"round"},
-        paint:{"line-color":options.lineColor,"line-width":options.lineWidth,"line-opacity":0.98}},
-      {id:"labels",type:"symbol",source:"labels",
-        layout:{"icon-image":["get","icon"],"icon-anchor":"bottom","icon-offset":[0,-7],
-                "icon-size":["get","scale"],"icon-allow-overlap":true,"icon-ignore-placement":true},
-        paint:{"icon-opacity":["get","opacity"]}},
-      {id:"vehicle",type:"symbol",source:"vehicle",
-        layout:{"icon-image":["get","icon"],"icon-rotate":["get","bearing"],
-                "icon-rotation-alignment":"map","icon-size":options.vehicleSize,
-                "icon-allow-overlap":true,"icon-ignore-placement":true}}
+      ...ourLayers()
     ]
+  };
+}
+function creditLine(){
+  return (options.mapStyle==="road" || options.mapStyle==="light")
+    ? "Map: OpenFreeMap © OpenMapTiles · Data © OpenStreetMap contributors"
+    : "Imagery: Sentinel-2 cloudless by EOX (CC BY 4.0) · © OpenStreetMap contributors";
+}
+const baseStyleCache={};
+let mapStyleToken=0;
+async function applyMapStyle(){
+  const token=++mapStyleToken;
+  const style=options.mapStyle;
+  if (style==="satellite" || style==="satellite-dark"){
+    map.setStyle(satelliteStyle(),{diff:false});
+    return;
   }
-});
-map.on("style.load",()=>{ try{ map.setProjection({type:"globe"}); }catch(e){} });
-map.on("load",async()=>{
-  loadProjects();
-  makeVehicleIcons(); syncOptionInputs(); applyStyleOptions();
-  rebuild(); render(0); renderProjectBar(); persistProjects();
+  const name=style==="road" ? "liberty" : "positron";
   try {
-    await Promise.all([
-      document.fonts.load('640 30px Fraunces'),
-      document.fonts.load('italic 600 30px Fraunces'),
-      document.fonts.load('700 20px "Shippori Mincho"'),
-      document.fonts.load('700 16px "Space Grotesk"')
-    ]);
-    fontsReady=true;
-    // regenerate label pills with the real serif once fonts arrive
-    for (const id of [...labelImageIds]) if (map.hasImage(id)) map.removeImage(id);
-    labelImageIds.clear(); render(playhead);
-  } catch(e){}
-});
-
-// ---------- vehicle pictograms (line icons, no emoji) ----------
-function drawPictogram(x,key){
-  const G="#14452f", R="#c73e2e";
-  x.strokeStyle=G; x.fillStyle=G; x.lineWidth=5;
-  x.lineCap="round"; x.lineJoin="round";
-  const line=(pts)=>{ x.beginPath(); pts.forEach(([px,py],i)=>
-    i?x.lineTo(px,py):x.moveTo(px,py)); x.stroke(); };
-  const dot=(px,py,r=4)=>{ x.beginPath(); x.arc(px,py,r,0,Math.PI*2); x.fill(); };
-  if (key==="plane"){
-    x.beginPath();
-    x.moveTo(48,14); x.quadraticCurveTo(54,26,54,42);
-    x.lineTo(80,62); x.lineTo(80,70); x.lineTo(54,60);
-    x.lineTo(54,74); x.lineTo(64,82); x.lineTo(64,87); x.lineTo(48,83);
-    x.lineTo(32,87); x.lineTo(32,82); x.lineTo(42,74);
-    x.lineTo(42,60); x.lineTo(16,70); x.lineTo(16,62); x.lineTo(42,42);
-    x.quadraticCurveTo(42,26,48,14); x.closePath(); x.fill();
-    x.fillStyle=R; dot(48,30,3.5);
-  } else if (key==="train" || key==="hs"){
-    if (key==="train"){
-      x.strokeRect(28,20,40,46);
-      line([[28,40],[68,40]]); line([[48,20],[48,40]]);
-      x.fillStyle=R; dot(37,55,4); dot(59,55,4); x.fillStyle=G;
-      line([[36,66],[28,80]]); line([[60,66],[68,80]]); line([[24,80],[72,80]]);
-    } else {
-      x.beginPath();
-      x.moveTo(14,62); x.quadraticCurveTo(16,44,40,40);
-      x.lineTo(74,38); x.quadraticCurveTo(84,38,84,48);
-      x.lineTo(84,62); x.closePath(); x.stroke();
-      line([[30,49],[78,47]]);
-      dot(30,70,4.5); dot(68,70,4.5); line([[14,78],[84,78]]);
-      x.strokeStyle=R; line([[18,56],[30,55]]); x.strokeStyle=G;
+    if (!baseStyleCache[name]){
+      const res=await fetch("https://tiles.openfreemap.org/styles/"+name);
+      if (!res.ok) throw new Error("style "+res.status);
+      baseStyleCache[name]=await res.json();
     }
-  } else if (key==="bus"){
-    x.strokeRect(24,18,48,50);
-    line([[24,42],[72,42]]); line([[48,18],[48,42]]);
-    x.fillStyle=R; dot(33,58,4); dot(63,58,4); x.fillStyle=G;
-    line([[30,68],[30,76]]); line([[66,68],[66,76]]);
-  } else if (key==="car"){
-    x.beginPath();
-    x.moveTo(14,64); x.lineTo(20,50); x.lineTo(34,47); x.lineTo(42,34);
-    x.lineTo(62,34); x.lineTo(70,47); x.lineTo(82,52); x.lineTo(82,64);
-    x.closePath(); x.stroke();
-    line([[48,34],[48,47]]);
-    x.beginPath(); x.arc(30,66,7,0,Math.PI*2); x.stroke();
-    x.beginPath(); x.arc(68,66,7,0,Math.PI*2); x.stroke();
-    dot(30,66,2.5); dot(68,66,2.5);
-  } else if (key==="walk"){
-    dot(52,20,7);
-    line([[50,29],[44,50]]);            // torso
-    line([[48,36],[62,44]]);            // arm fwd
-    line([[48,36],[36,46]]);            // arm back
-    line([[44,50],[58,62],[60,78]]);    // leg fwd
-    line([[44,50],[34,64],[26,76]]);    // leg back
-  } else if (key==="ship" || key==="ferry"){
-    x.beginPath();
-    x.moveTo(14,60); x.lineTo(82,60); x.lineTo(74,74); x.lineTo(24,74);
-    x.closePath(); x.stroke();
-    if (key==="ship"){
-      x.strokeRect(34,40,26,20); line([[58,40],[58,28]]); line([[52,28],[64,28]]);
-      x.fillStyle=R; dot(41,50,3); dot(51,50,3); x.fillStyle=G;
-    } else {
-      x.strokeRect(28,42,40,18); line([[28,51],[68,51]]);
-      x.fillStyle=R; dot(38,51,3); dot(48,51,3); dot(58,51,3); x.fillStyle=G;
-    }
-    x.strokeStyle=R; x.lineWidth=4;
-    x.beginPath(); x.moveTo(16,84);
-    x.quadraticCurveTo(26,78,36,84); x.quadraticCurveTo(46,90,56,84);
-    x.quadraticCurveTo(66,78,76,84); x.stroke();
+    if (token!==mapStyleToken) return; // user switched again meanwhile
+    const base=structuredClone(baseStyleCache[name]);
+    Object.assign(base.sources,ourSources());
+    base.layers=base.layers.concat(ourLayers());
+    map.setStyle(base,{diff:false});
+  } catch(e){
+    showToast("地図スタイルを読み込めなかった。衛星画像に戻します。");
+    options.mapStyle="satellite";
+    const sel=$("optMapStyle"); if (sel) sel.value="satellite";
+    map.setStyle(satelliteStyle(),{diff:false});
   }
 }
+const map = new maplibregl.Map({
+  container:"map", center:[55,38], zoom:1.5, attributionControl:false,
+  interactive:false, // camera is animation-controlled; no drag/pinch fighting
+  canvasContextAttributes:{preserveDrawingBuffer:true},
+  style:satelliteStyle()
+});
+map.on("style.load",()=>{
+  try{ map.setProjection({type:"globe"}); }catch(e){}
+  // setStyle drops custom images; re-register icons and repaint our layers
+  if (typeof labelImageIds!=="undefined") labelImageIds.clear();
+  if (typeof makeVehicleIcons==="function") makeVehicleIcons();
+  if (typeof applyStyleOptions==="function") applyStyleOptions();
+  if (typeof render==="function" && segments.length){
+    render._lineKey=null; render._labelKey=null;
+    render._vehKey=null; render._faintKey=null;
+    render(playhead);
+  }
+});
+map.on("load",async()=>{
+  loadProjects();
+  syncOptionInputs(); applyTheme();
+  rebuild(); render(0); renderProjectBar(); persistProjects();
+  if (options.mapStyle==="road" || options.mapStyle==="light") applyMapStyle();
+  await applyFontSet(); // loads the project's fonts, regenerates label pills
+});
+
+// ---------- vehicle icons: Lucide line icons (ISC licence) ----------
+// Uniform thin stroke, rounded joins, single ink colour, no fills.
+// Paths are Lucide v1.94.0 (24x24 grid), drawn with Path2D.
+// plane / train-front / tram-front (high-speed) / bus-front / car /
+// footprints / ship / sailboat (ferry).
+const ICON_PATHS = {
+  plane:[{p:"M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2"}],
+  train:[{p:"M8 3.1V7a4 4 0 0 0 8 0V3.1"},{p:"m9 15-1-1"},{p:"m15 15 1-1"},
+         {p:"M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z"},
+         {p:"m8 19-2 3"},{p:"m16 19 2 3"}],
+  hs:[{r:[4,3,16,16,2]},{p:"M4 11h16"},{p:"M12 3v8"},
+      {p:"m8 19-2 3"},{p:"m18 22-2-3"},{p:"M8 15h.01"},{p:"M16 15h.01"}],
+  bus:[{p:"M4 6 2 7"},{p:"M10 6h4"},{p:"m22 7-2-1"},{r:[4,3,16,16,2]},
+       {p:"M4 11h16"},{p:"M8 15h.01"},{p:"M16 15h.01"},{p:"M6 19v2"},{p:"M18 21v-2"}],
+  car:[{p:"M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"},
+       {c:[7,17,2]},{p:"M9 17h6"},{c:[17,17,2]}],
+  walk:[{p:"M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0"},
+        {p:"M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0"},
+        {p:"M16 17h4"},{p:"M4 13h4"}],
+  ship:[{p:"M12 2v2"},{p:"M12 9.189V13"},
+        {p:"M19 12V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"},
+        {p:"M19.38 19A11.6 11.6 0 0 0 21 13l-8.188-3.639a2 2 0 0 0-1.624 0L3 13.001a11.6 11.6 0 0 0 2.81 7.76"},
+        {p:"M2 20c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1s1.2 1 2.5 1c2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"}],
+  ferry:[{p:"M10 2v15"},
+         {p:"M7 22a4 4 0 0 1-4-4 1 1 0 0 1 1-1h16a1 1 0 0 1 1 1 4 4 0 0 1-4 4z"},
+         {p:"M9.159 2.46a1 1 0 0 1 1.521-.193l9.977 8.98A1 1 0 0 1 20 13H4a1 1 0 0 1-.824-1.567z"}]
+};
+function drawLineIcon(x,key,cx,cy,size,ink){
+  const scale=size/24;
+  x.save();
+  x.translate(cx,cy);
+  // Lucide's plane points north-east; rotate so the nose points up (north),
+  // then icon-rotate by bearing aims it along the direction of travel.
+  if (key==="plane") x.rotate(-Math.PI/4);
+  x.scale(scale,scale);
+  x.translate(-12,-12);
+  x.strokeStyle=ink; x.lineWidth=1.7; x.lineCap="round"; x.lineJoin="round";
+  for (const part of ICON_PATHS[key]||[]){
+    const path=new Path2D();
+    if (part.p) path.addPath(new Path2D(part.p));
+    else if (part.r) path.roundRect(part.r[0],part.r[1],part.r[2],part.r[3],part.r[4]);
+    else if (part.c) path.arc(part.c[0],part.c[1],part.c[2],0,Math.PI*2);
+    x.stroke(path);
+  }
+  x.restore();
+}
 function makeVehicleIcons(){
+  const th=theme();
   for (const key of Object.keys(MODES)){
     if (key==="none") continue;
     const id="veh-"+key;
     if (map.hasImage(id)) continue;
     const s=96,c=document.createElement("canvas"); c.width=c.height=s;
     const x=c.getContext("2d");
-    x.beginPath(); x.arc(s/2,s/2,s/2-3,0,Math.PI*2);
-    x.fillStyle="#f3ead8"; x.fill();
-    x.lineWidth=3.5; x.strokeStyle="#14452f"; x.stroke();
-    drawPictogram(x,key);
+    // small paper disc, hairline ring, line icon in primary ink
+    x.beginPath(); x.arc(s/2,s/2,s/2-4,0,Math.PI*2);
+    x.fillStyle=th.paper; x.fill();
+    x.lineWidth=2.2; x.strokeStyle=th.primary; x.stroke();
+    drawLineIcon(x,key,s/2,s/2,54,th.primary);
     map.addImage(id,x.getImageData(0,0,s,s),{pixelRatio:2});
   }
 }
@@ -935,21 +1403,25 @@ const labelImageIds=new Set();
 function labelIcon(place){
   const flagPart=options.showFlag && place.flag ? place.flag+" " : "";
   const text=flagPart+place.name;
-  const key="label2-"+(options.showFlag?"f":"n")+"-"+(fontsReady?"serif":"sys")+"-"+
+  const key="label4-"+options.theme+"-"+options.fontSet+"-"+(options.showFlag?"f":"n")+"-"+
+            (fontsReady?"web":"sys")+"-"+
             place.name.replace(/[^\w-]/g,"_")+"-"+place.lng.toFixed(2);
   if (map.hasImage(key)) return key;
   const scale=2;
+  // script faces are small on the body; bump them so labels stay readable
+  const px=options.fontSet==="script" ? 34 : 27;
   const font=fontsReady
-    ? '640 27px Fraunces,"Shippori Mincho",serif'
+    ? `640 ${px}px ${fontSet().display}`
     : '600 25px -apple-system,"Hiragino Sans",sans-serif';
   const m=document.createElement("canvas").getContext("2d"); m.font=font;
   const w=Math.ceil(m.measureText(text).width)+30,h=48;
   const c=document.createElement("canvas"); c.width=w*scale; c.height=h*scale;
   const x=c.getContext("2d"); x.scale(scale,scale); x.font=font;
+  const th=theme();
   x.beginPath(); x.roundRect(1.5,1.5,w-3,h-3,5);
-  x.fillStyle="#f3ead8"; x.fill();
-  x.lineWidth=1.8; x.strokeStyle="#14452f"; x.stroke();
-  x.fillStyle="#14452f"; x.textAlign="center"; x.textBaseline="middle";
+  x.fillStyle=th.paper; x.fill();
+  x.lineWidth=1.6; x.strokeStyle=th.primary; x.stroke();
+  x.fillStyle=th.primary; x.textAlign="center"; x.textBaseline="middle";
   x.fillText(text,w/2,h/2+1.5);
   map.addImage(key,x.getImageData(0,0,c.width,c.height),{pixelRatio:scale});
   labelImageIds.add(key);
@@ -957,22 +1429,34 @@ function labelIcon(place){
 }
 function applyStyleOptions(){
   if (!map.getLayer("lines")) return;
-  map.setPaintProperty("lines","line-color",options.lineColor);
+  const th=theme();
+  const lightMap=options.mapStyle==="road" || options.mapStyle==="light";
+  if (map.getLayer("bg")) map.setPaintProperty("bg","background-color",th.bg);
+  // cream casing/faint lines vanish on a light road map; use primary ink there
+  map.setPaintProperty("faint","line-color",lightMap?th.primary:th.casing);
+  map.setPaintProperty("faint","line-opacity",lightMap?0.4:0.32);
+  map.setPaintProperty("casing","line-color",th.casing);
+  map.setPaintProperty("lines","line-color",effectiveLineColor());
   map.setPaintProperty("lines","line-width",options.lineWidth);
   map.setPaintProperty("casing","line-width",options.lineWidth+3);
-  map.setPaintProperty("glow","line-color",options.lineColor);
+  map.setPaintProperty("glow","line-color",effectiveLineColor());
   map.setPaintProperty("glow","line-width",options.lineWidth*3.2);
   map.setLayoutProperty("glow","visibility",options.glow?"visible":"none");
   map.setLayoutProperty("faint","visibility",options.unvisited?"visible":"none");
   map.setLayoutProperty("vehicle","icon-size",options.vehicleSize);
-  const dark=options.earth==="dark";
-  map.setPaintProperty("sat","raster-opacity",dark?0.6:0.97);
-  map.setPaintProperty("sat","raster-saturation",dark?-0.45:-0.16);
-  map.setPaintProperty("sat","raster-brightness-max",dark?0.72:0.94);
+  if (map.getLayer("sat")){
+    const dark=options.mapStyle==="satellite-dark";
+    map.setPaintProperty("sat","raster-opacity",dark?0.6:0.97);
+    map.setPaintProperty("sat","raster-saturation",dark?-0.45:-0.16);
+    map.setPaintProperty("sat","raster-brightness-max",dark?0.72:0.94);
+  }
 }
 
 // ---------- route geometry (great-circle or OSRM road/foot) ----------
-const geomCache=(()=>{ try{ return JSON.parse(localStorage.getItem("tra-geom-v1")||"{}"); }catch(e){ return {}; } })();
+// Cache v2: v1 could hold the Paris->London "ferry via Cherbourg" geometry
+// OSRM returns for a plain driving request; discard it wholesale.
+try { localStorage.removeItem("tra-geom-v1"); } catch(e){}
+const geomCache=(()=>{ try{ return JSON.parse(localStorage.getItem("tra-geom-v2")||"{}"); }catch(e){ return {}; } })();
 const GEOM_CACHE_MAX_ENTRIES=40, GEOM_CACHE_MAX_BYTES=600000;
 function pruneGeomCache(){
   // Oldest-first eviction until both the entry count and byte budget fit.
@@ -988,23 +1472,42 @@ function saveGeomCache(){
   if (!storageAvailable) return;
   pruneGeomCache();
   try {
-    localStorage.setItem("tra-geom-v1",JSON.stringify(geomCache));
+    localStorage.setItem("tra-geom-v2",JSON.stringify(geomCache));
   } catch(e){
     // Cache is disposable: drop half, retry once, else give up silently.
     // It must never surface as a save error or block project persistence.
     const keys=Object.keys(geomCache)
       .sort((a,b)=>(geomCache[a]?.ts||0)-(geomCache[b]?.ts||0));
     keys.slice(0,Math.ceil(keys.length/2)).forEach(k=>delete geomCache[k]);
-    try { localStorage.setItem("tra-geom-v1",JSON.stringify(geomCache)); }
-    catch(_){ try{ localStorage.removeItem("tra-geom-v1"); }catch(__){} }
+    try { localStorage.setItem("tra-geom-v2",JSON.stringify(geomCache)); }
+    catch(_){ try{ localStorage.removeItem("tra-geom-v2"); }catch(__){} }
   }
 }
 // Shrink an oversized cache left by earlier versions right away.
 saveGeomCache();
 const geomFetching=new Set();
-function geomKey(profile,from,to){
+function geomKey(profile,from,to,mode){
   const r=v=>v.toFixed(4);
-  return profile+"|"+r(from.lng)+","+r(from.lat)+"|"+r(to.lng)+","+r(to.lat);
+  return (mode||profile)+"|"+r(from.lng)+","+r(from.lat)+"|"+r(to.lng)+","+r(to.lat);
+}
+// Eurostar corridor fix. A plain OSRM driving request Paris->London routes
+// via Normandy and the Cherbourg-Portsmouth ferry (verified: 619.5km with a
+// 119.9km sea segment), because the demo profile has no rail. For train /
+// high-speed legs between Great Britain and the continent, force the route
+// through the Channel Tunnel portals (Coquelles / Folkestone); OSRM then
+// follows the A26 + tunnel + M20 corridor past Ashford/Ebbsfleet
+// (verified Paris->London: 484.7km, longest segment 2.4km inside the tunnel).
+const TUNNEL_FR={lng:1.807,lat:50.912};  // Coquelles portal
+const TUNNEL_GB={lng:1.161,lat:51.093};  // Folkestone portal
+function inGB(p){ return p.lng>=-5.7 && p.lng<=1.8 && p.lat>=49.9 && p.lat<=58.7; }
+function inIreland(p){ return p.lng>=-10.5 && p.lng<-5.5 && p.lat>=51.4 && p.lat<=55.4; }
+function channelWaypoints(leg){
+  if (leg.mode!=="train" && leg.mode!=="hs") return null;
+  if (leg.airDist>2500) return null;
+  const fromGB=inGB(leg.from), toGB=inGB(leg.to);
+  if (fromGB===toGB) return null;
+  if (inIreland(leg.from) || inIreland(leg.to)) return null;
+  return fromGB ? [TUNNEL_GB,TUNNEL_FR] : [TUNNEL_FR,TUNNEL_GB];
 }
 function simplify(coords,maxPts=250){
   if (coords.length<=maxPts) return coords;
@@ -1042,13 +1545,15 @@ function legPartialCoords(leg,progress){
 function legFullCoords(leg){ return leg.coords || legPartialCoords(leg,1); }
 async function fetchGeometry(leg){
   const profile=MODES[leg.mode].geom;
-  const key=geomKey(profile,leg.from,leg.to);
+  const key=geomKey(profile,leg.from,leg.to,leg.mode);
   if (geomFetching.has(key)) return;
   geomFetching.add(key);
   try {
+    const via=channelWaypoints(leg);
+    const points=[leg.from,...(via||[]),leg.to]
+      .map(p=>p.lng+","+p.lat).join(";");
     const url="https://router.project-osrm.org/route/v1/"+profile+"/"+
-      leg.from.lng+","+leg.from.lat+";"+leg.to.lng+","+leg.to.lat+
-      "?overview=full&geometries=geojson";
+      points+"?overview=full&geometries=geojson";
     const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),14000);
     const res=await fetch(url,{signal:ctrl.signal}); clearTimeout(timer);
     const data=await res.json();
@@ -1081,7 +1586,7 @@ function ensureGeometries(){
       if (kind==="arc") continue;
       const tooFar = kind==="foot" ? leg.airDist>300 : leg.airDist>4000;
       if (tooFar){ leg.geomKind="fallback"; continue; }
-      const key=geomKey(kind,leg.from,leg.to);
+      const key=geomKey(kind,leg.from,leg.to,leg.mode);
       if (geomCache[key]){ if (!leg.coords) applyGeometry(leg,geomCache[key]); continue; }
       await fetchGeometry(leg);
       await sleep(350);
@@ -1091,7 +1596,8 @@ function ensureGeometries(){
 }
 function geomLabel(leg){
   if (leg.geomKind==="road") return "道路ルート";
-  if (leg.geomKind==="road-est") return "推定経路（道路）";
+  if (leg.geomKind==="road-est")
+    return leg.viaTunnel ? "推定経路（英仏海峡トンネル）" : "推定経路（道路）";
   if (leg.geomKind==="fallback") return "推定（大圏）";
   if (leg.geomKind==="pending") return "経路取得中…";
   return "大圏";
@@ -1104,8 +1610,9 @@ function buildLegs(){
     const from=route[i], mode=from.modeToNext, airDist=haversine(from,to);
     const leg={from,to,mode,airDist,dist:airDist,coords:null,metrics:null,geomDist:0,
                geomKind:MODES[mode].geom==="arc" ? "arc" : "pending"};
+    leg.viaTunnel=!!channelWaypoints(leg);
     if (MODES[mode].geom!=="arc"){
-      const cached=geomCache[geomKey(MODES[mode].geom,from,to)];
+      const cached=geomCache[geomKey(MODES[mode].geom,from,to,mode)];
       if (cached) applyGeometry(leg,cached);
     }
     return leg;
@@ -1156,6 +1663,11 @@ function buildTimeline(){
         zoomFrom:placeZoom(route.length-1),
         zoomTo:Math.max(1.25,options.farZoom-0.3)});
   totalMs=t; playhead=clamp(playhead,0,totalMs);
+  pauseByPlace=[]; travelByLeg=[];
+  for (const seg of segments){
+    if (seg.type==="pause") pauseByPlace[seg.place]=seg;
+    if (seg.type==="travel") travelByLeg[seg.leg]=seg;
+  }
 }
 function rebuild(){
   buildLegs(); buildTimeline(); renderRouteList(); renderStats(); saveState();
@@ -1167,6 +1679,36 @@ function stats(){
   return {places:uniq.size,legs:legs.length,countries:countries.size,
           km:Math.round(legs.reduce((a,l)=>a+l.dist,0))};
 }
+function routeSerial(){
+  // ticket-style serial number derived from the route itself
+  let h=7;
+  const src=route.map(p=>p.name+p.lng.toFixed(2)+p.lat.toFixed(2)).join("|")+
+            Math.round(legs.reduce((a,l)=>a+l.dist,0));
+  for (let i=0;i<src.length;i++) h=(h*31+src.charCodeAt(i))>>>0;
+  return String(h%1000000).padStart(6,"0");
+}
+function barcodeBars(serial,count=34){
+  // deterministic bar widths from the serial, shared by DOM and canvas
+  let seed=Number(serial)||1; const bars=[];
+  for (let i=0;i<count;i++){
+    seed=(seed*1103515245+12345)>>>0;
+    bars.push(1+(seed>>>16)%4);       // bar width 1-4
+    seed=(seed*1103515245+12345)>>>0;
+    bars.push(1+(seed>>>16)%3);       // gap width 1-3
+  }
+  return bars;
+}
+function outroFields(){
+  // Minimal outro data, shared by the preview card and the export canvas:
+  // journey title, date range (empty when no dates are set — the field is
+  // then omitted entirely), and four stats. No forced airport codes.
+  const s=stats(), serial=routeSerial();
+  return {s,serial,dateText:dateRangeText(),fields:[
+    ["PLACES",String(s.places)],
+    ["LEGS",String(s.legs)],
+    ["COUNTRIES",String(s.countries)],
+    ["DISTANCE",s.km.toLocaleString()+" KM"]]};
+}
 function renderStats(){
   const s=stats();
   $("stats").innerHTML=
@@ -1174,15 +1716,27 @@ function renderStats(){
     `<div><b>${s.legs}</b><span>LEGS 移動</span></div>`+
     `<div><b>${s.countries}</b><span>COUNTRIES</span></div>`+
     `<div><b>${s.km.toLocaleString()}</b><span>KM</span></div>`;
-  $("outroNums").innerHTML=
-    `<div><b>${s.places}</b><span>PLACES</span></div>`+
-    `<div><b>${s.legs}</b><span>LEGS</span></div>`+
-    `<div><b>${s.countries}</b><span>COUNTRIES</span></div>`+
-    `<div><b>${s.km.toLocaleString()}</b><span>KM</span></div>`;
+  const {serial,fields,dateText}=outroFields();
+  $("outroFields").innerHTML=fields.map(([cap,v])=>
+    `<div><div class="cap">${cap}</div><div class="v">${esc(v)}</div></div>`).join("");
   $("outroTitle").textContent=options.title||"My Trip";
+  $("outroDate").textContent=dateText;
+  $("outroDate").style.display=dateText?"":"none";
   $("titleText").textContent=options.title||"My Trip";
   $("titleDates").textContent=dateRangeText();
-  $("outroDates").textContent=dateRangeText();
+  $("titleCredit").textContent=creditLine();
+  $("outroCredit").textContent=creditLine();
+  $("panelSerial").textContent="· No. "+serial;
+  $("outroSerial").textContent="No. "+serial;
+  if (renderStats._serial!==serial){
+    renderStats._serial=serial;
+    // bars flex in proportion to their widths, so the barcode always
+    // fills exactly the space left beside the serial — never wider
+    $("outroBarcode").innerHTML=barcodeBars(serial).map((w,i)=>
+      i%2===0?`<i style="flex:${w} 1 0"></i>`
+             :`<i style="flex:${w} 1 0;background:transparent"></i>`
+    ).join("");
+  }
   updateDurationWarning();
 }
 function updateDurationWarning(){
@@ -1193,7 +1747,7 @@ function updateDurationWarning(){
     warn.textContent=`${secs}秒 × ${fps}fps = 約${frames.toLocaleString()}フレーム。`+
       `書き出しは1フレームずつ描くため実時間より長くかかり、`+
       `MP4全体をメモリに保持するので、長い・高解像度なほどタブが落ちるリスクが上がります。`+
-      `まずは720p級・24fpsが安全です。`;
+      `高速プリセット（720p級・24fps）が安全です。`;
   } else warn.style.display="none";
 }
 
@@ -1299,12 +1853,13 @@ function renderRouteList(){
         ${p.flag?`<span class="flag">${esc(p.flag)}</span>`:""}
         <span class="name" title="${esc(p.name)}">${esc(p.name)}</span>
         <button class="mini" data-act="edit" data-i="${i}" type="button">編集</button>
-        <button class="mini" data-act="up" data-i="${i}" type="button" ${i===0?"disabled":""}>↑</button>
-        <button class="mini" data-act="down" data-i="${i}" type="button" ${i===route.length-1?"disabled":""}>↓</button>
-        <button class="mini" data-act="del" data-i="${i}" type="button" ${route.length<=2?"disabled":""}>×</button>
+        <button class="mini" data-act="up" data-i="${i}" type="button" aria-label="上へ" ${i===0?"disabled":""}>${svgIcon("chevUp")}</button>
+        <button class="mini" data-act="down" data-i="${i}" type="button" aria-label="下へ" ${i===route.length-1?"disabled":""}>${svgIcon("chevDown")}</button>
+        <button class="mini" data-act="del" data-i="${i}" type="button" aria-label="削除" ${route.length<=2?"disabled":""}>${svgIcon("x")}</button>
       </div>
       <div class="editor ${openEditor===i?"open":""}">
         <label>地点名<input type="text" data-field="name" data-i="${i}" value="${esc(p.name)}"></label>
+        <label>国（パスポートに表示）<input type="text" data-field="country" data-i="${i}" value="${esc(p.country)}" placeholder="例: France"></label>
         <label>滞在時間（カメラが止まる秒数、空欄=既定）
           <input type="number" min="0.1" max="10" step="0.1"
             data-field="staySec" data-i="${i}" value="${p.staySec==null?"":p.staySec}"></label>
@@ -1321,7 +1876,7 @@ function renderRouteList(){
         <span class="geom">${geomLabel(l)}</span>
       </li>
       <li class="insertRow"><button type="button" class="insertBtn"
-        data-insert="${i+1}" title="ここに地点を差し込む" aria-label="ここに地点を差し込む">＋</button></li>`;
+        data-insert="${i+1}" title="ここに地点を差し込む" aria-label="ここに地点を差し込む">${svgIcon("plus")}</button></li>`;
     }
   });
   html+=searchRowHTML(route.length,false);
@@ -1434,11 +1989,69 @@ $("route").addEventListener("drop",e=>{
 $("route").addEventListener("dragend",()=>{ dragIndex=null; renderRouteList(); });
 
 // ---------- panel / preview / tabs ----------
-$("panelToggle").addEventListener("click",()=>{
-  const closed=document.body.classList.toggle("panel-closed");
+function setPanelClosed(closed){
+  document.body.classList.toggle("panel-closed",closed);
   $("panelToggle").textContent=closed?"開く ＋":"閉じる −";
+}
+function setControlsClosed(closed){
+  document.body.classList.toggle("controls-closed",closed);
+}
+// Pure swipe decision, kept separate so it can be unit-tested:
+// a clear, mostly-vertical flick. Slow short drags do nothing.
+function swipeDirection(dx,dy,dt){
+  const adx=Math.abs(dx), ady=Math.abs(dy);
+  if (ady<28 || ady<adx*1.2) return null;
+  if (ady>=48 && dt<900) return dy<0?"up":"down";
+  if (dt>0 && ady/dt>0.35) return dy<0?"up":"down"; // fast flick
+  return null;
+}
+// Pointer-based swipe (touch + mouse). Starts on interactive controls are
+// ignored so buttons/sliders keep working; the zones used have
+// touch-action:none so the browser does not steal the gesture or sway.
+function addSwipe(el,{onUp,onDown,onTapHandle}){
+  let start=null;
+  el.addEventListener("pointerdown",e=>{
+    const inter=e.target.closest("button,input,select,textarea,a,label");
+    if (inter && inter!==el){ start=null; return; } // the tab itself is a button
+    start={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),
+           handle:!!e.target.closest(".drag-handle")};
+  });
+  el.addEventListener("pointerup",e=>{
+    if (!start || e.pointerId!==start.id) return;
+    const dx=e.clientX-start.x, dy=e.clientY-start.y;
+    const dt=performance.now()-start.t, wasHandle=start.handle;
+    start=null;
+    const dir=swipeDirection(dx,dy,dt);
+    if (dir==="up" && onUp) onUp();
+    else if (dir==="down" && onDown) onDown();
+    else if (wasHandle && Math.abs(dx)<8 && Math.abs(dy)<8 && dt<400 && onTapHandle)
+      onTapHandle();
+  });
+  el.addEventListener("pointercancel",()=>{ start=null; });
+}
+// Top editor panel: swipe up on the header closes, swipe down reopens.
+// Only the header is a swipe zone, so scrolling the panel body is unaffected.
+addSwipe($("panelHead"),{
+  onUp:()=>setPanelClosed(true),
+  onDown:()=>setPanelClosed(false),
+  onTapHandle:()=>setPanelClosed(!document.body.classList.contains("panel-closed"))
 });
-$("previewBtn").addEventListener("click",()=>document.body.classList.add("preview"));
+// Bottom bar: swipe down on the ticket area hides it, leaving the tab.
+addSwipe($("controls"),{
+  onDown:()=>setControlsClosed(true),
+  onTapHandle:()=>setControlsClosed(true)
+});
+addSwipe($("controlsTab"),{
+  onUp:()=>setControlsClosed(false)
+});
+$("controlsTab").addEventListener("click",()=>setControlsClosed(false));
+$("panelToggle").addEventListener("click",()=>{
+  setPanelClosed(!document.body.classList.contains("panel-closed"));
+});
+$("previewBtn").addEventListener("click",()=>{
+  setControlsClosed(false); // playback controls visible in preview
+  document.body.classList.add("preview");
+});
 $("exitPreviewBtn").addEventListener("click",()=>document.body.classList.remove("preview"));
 $("tabRoute").addEventListener("click",()=>{
   $("paneRoute").hidden=false; $("paneOptions").hidden=true;
@@ -1450,6 +2063,34 @@ $("tabOptions").addEventListener("click",()=>{
 });
 
 // ---------- options ----------
+function renderThemeSwatches(){
+  $("themeSwatches").innerHTML=Object.entries(THEMES).map(([key,th])=>
+    `<button type="button" data-theme="${key}" class="${options.theme===key?"active":""}">`+
+    `<span class="chips"><i style="background:${th.paper}"></i>`+
+    `<i style="background:${th.primary}"></i><i style="background:${th.accent}"></i>`+
+    `<i style="background:${th.accent2}"></i></span>`+
+    `<span><b>${th.name}</b><span>${th.jp}</span></span></button>`).join("");
+}
+$("themeSwatches").addEventListener("click",e=>{
+  const btn=e.target.closest("button[data-theme]"); if (!btn) return;
+  options.theme=btn.dataset.theme;
+  options.lineColor=""; // back to the theme's line colour
+  renderThemeSwatches();
+  $("optLineColor").value=effectiveLineColor();
+  applyTheme(); saveState();
+});
+function renderFontSets(){
+  $("fontSets").innerHTML=Object.entries(FONT_SETS).map(([key,fs])=>
+    `<button type="button" data-font="${key}" class="${options.fontSet===key?"active":""}">`+
+    `<span class="sample" style="font-family:${esc(fs.display)}">Aa London 東京</span>`+
+    `<b>${fs.name}</b><span class="jp">${fs.jp}</span></button>`).join("");
+}
+$("fontSets").addEventListener("click",async e=>{
+  const btn=e.target.closest("button[data-font]"); if (!btn) return;
+  options.fontSet=btn.dataset.font;
+  renderFontSets(); saveState();
+  await applyFontSet();
+});
 function syncOptionInputs(){
   $("optTitle").value=options.title;
   $("optDuration").value=String(options.duration);
@@ -1457,19 +2098,21 @@ function syncOptionInputs(){
   $("optFps").value=String(options.fps);
   $("optPause").value=options.pauseSec;
   $("optLabelFade").value=options.labelFade;
-  $("optLineColor").value=options.lineColor;
+  $("optLineColor").value=effectiveLineColor();
+  renderThemeSwatches(); renderFontSets();
+  $("optMapStyle").value=options.mapStyle;
   $("optLineWidth").value=options.lineWidth;
   $("optGlow").checked=options.glow;
   $("optUnvisited").checked=options.unvisited;
   $("optFlag").checked=options.showFlag;
   $("optVehicleSize").value=options.vehicleSize;
   $("optLabelSize").value=options.labelSize;
-  $("optEarth").value=options.earth;
   $("optFarZoom").value=options.farZoom;
   $("optNearZoom").value=options.nearZoom;
   $("optZoomCurve").value=options.zoomCurve;
   $("optAspect").value=options.aspect;
   $("optResolution").value=options.resolution;
+  $("optExportPreset").value=options.exportPreset;
   syncZoomVals(); updateDurationWarning();
 }
 function syncZoomVals(){
@@ -1489,7 +2132,10 @@ bindOption("optCustomDuration",el=>{
   options.customDurationSec=el.value===""?null:clamp(Number(el.value)||0,10,300);
   playhead=0; buildTimeline(); render(0); updateDurationWarning();
 });
-bindOption("optFps",el=>{ options.fps=Number(el.value); updateDurationWarning(); });
+bindOption("optFps",el=>{
+  options.fps=Number(el.value); options.exportPreset="custom";
+  $("optExportPreset").value="custom"; updateDurationWarning();
+});
 bindOption("optPause",el=>{
   options.pauseSec=clamp(Number(el.value)||0.45,0.1,5); buildTimeline(); render(playhead);
 });
@@ -1501,13 +2147,34 @@ bindOption("optUnvisited",el=>{ options.unvisited=el.checked; applyStyleOptions(
 bindOption("optFlag",el=>{ options.showFlag=el.checked; render(playhead); });
 bindOption("optVehicleSize",el=>{ options.vehicleSize=Number(el.value); applyStyleOptions(); });
 bindOption("optLabelSize",el=>{ options.labelSize=Number(el.value); render(playhead); });
-bindOption("optEarth",el=>{ options.earth=el.value; applyStyleOptions(); });
+bindOption("optMapStyle",el=>{
+  if (options.mapStyle===el.value) return;
+  options.mapStyle=el.value;
+  options.earth=el.value==="satellite-dark" ? "dark" : "satellite";
+  renderStats(); // credit line follows the basemap
+  if (el.value==="satellite" || el.value==="satellite-dark"){
+    // satellite <-> satellite-dark is just raster paint, no style reload
+    if (map.getLayer("sat")) applyStyleOptions();
+    else applyMapStyle();
+  } else applyMapStyle();
+});
 const zoomChanged=()=>{ syncZoomVals(); buildTimeline(); render(playhead); };
 bindOption("optFarZoom",el=>{ options.farZoom=Number(el.value); zoomChanged(); });
 bindOption("optNearZoom",el=>{ options.nearZoom=Number(el.value); zoomChanged(); });
 bindOption("optZoomCurve",el=>{ options.zoomCurve=Number(el.value); zoomChanged(); });
 bindOption("optAspect",el=>{ options.aspect=el.value; });
-bindOption("optResolution",el=>{ options.resolution=el.value; });
+bindOption("optResolution",el=>{
+  options.resolution=el.value; options.exportPreset="custom";
+  $("optExportPreset").value="custom";
+});
+bindOption("optExportPreset",el=>{
+  options.exportPreset=el.value;
+  if (el.value==="fast"){ options.resolution="720"; options.fps=24; }
+  if (el.value==="quality"){ options.resolution="1080"; options.fps=30; }
+  $("optResolution").value=options.resolution;
+  $("optFps").value=String(options.fps);
+  updateDurationWarning();
+});
 
 // ---------- music (preview; WebM export mixes it, MP4 is silent for now) ----------
 let musicURL=null;
@@ -1526,12 +2193,13 @@ function segmentAt(t){
 function labelOpacityAt(t){
   // returns Map key -> {place, opacity, current}
   const out=new Map(), FADE=650;
+  const seg=segmentAt(t);
   route.forEach((p,i)=>{
-    const pause=segments.find(s=>s.type==="pause"&&s.place===i);
+    const pause=pauseByPlace[i]; if (!pause) return;
     const showAt=(i===0?0:pause.start-400);
     let fadeStart=Infinity;
     if (options.labelFade==="next"){
-      const nextPause=segments.find(s=>s.type==="pause"&&s.place===i+1);
+      const nextPause=pauseByPlace[i+1];
       fadeStart=nextPause?nextPause.start:
         segments[segments.length-1].start; // outro
     } else if (options.labelFade!=="never"){
@@ -1544,13 +2212,17 @@ function labelOpacityAt(t){
     }
     if (opacity<=0.01) return;
     const key=p.name+"|"+p.lng.toFixed(3)+"|"+p.lat.toFixed(3);
-    const seg=segmentAt(t);
     const current=(seg.type==="pause"&&seg.place===i);
     const prev=out.get(key);
     if (!prev || opacity>prev.opacity)
       out.set(key,{place:p,opacity,current:current||(prev&&prev.current)});
   });
   return out;
+}
+let exportMode=false; // during MP4 export: no DOM writes, map + composite only
+function setText(id,text){
+  const el=$(id);
+  if (el._last!==text){ el._last=text; el.textContent=text; }
 }
 function render(t){
   if (!map.getSource("lines") || !segments.length) return;
@@ -1566,20 +2238,29 @@ function render(t){
   }
   map.jumpTo({center:[center.lng,center.lat],zoom:clamp(zoom,1.1,10)});
 
-  const lineFeatures=[];
-  legs.forEach((l,i)=>{
-    const travel=segments.find(s=>s.type==="travel"&&s.leg===i);
-    let progress=0;
-    if (t>=travel.end) progress=1;
-    else if (t>travel.start) progress=ease((t-travel.start)/travel.dur);
-    if (progress>0) lineFeatures.push({type:"Feature",properties:{},
-      geometry:{type:"LineString",coordinates:legPartialCoords(l,progress)}});
-  });
-  const fc={type:"FeatureCollection",features:lineFeatures};
-  map.getSource("lines").setData(fc);
-  map.getSource("casing").setData(fc);
-  map.getSource("glow").setData(fc);
+  // Route lines: only rebuild/send when something actually changed.
+  // (During pauses/intro/outro the line set is static; re-sending GeoJSON
+  // every frame was pure overhead, especially in the export loop.)
   const faintKey=legs.map(l=>l.mode+":"+(l.coords?l.coords.length:0)+":"+l.from.lng+","+l.to.lng).join("|");
+  const lineKey=(seg.type==="travel"
+    ? "t"+seg.leg+":"+e.toFixed(4)
+    : seg.type+seg.place)+":"+faintKey;
+  if (lineKey!==render._lineKey){
+    render._lineKey=lineKey;
+    const lineFeatures=[];
+    legs.forEach((l,i)=>{
+      const travel=travelByLeg[i]; if (!travel) return;
+      let progress=0;
+      if (t>=travel.end) progress=1;
+      else if (t>travel.start) progress=ease((t-travel.start)/travel.dur);
+      if (progress>0) lineFeatures.push({type:"Feature",properties:{},
+        geometry:{type:"LineString",coordinates:legPartialCoords(l,progress)}});
+    });
+    const fc={type:"FeatureCollection",features:lineFeatures};
+    map.getSource("lines").setData(fc);
+    map.getSource("casing").setData(fc);
+    map.getSource("glow").setData(fc);
+  }
   if (faintKey!==render._faintKey){
     render._faintKey=faintKey;
     map.getSource("faint").setData({type:"FeatureCollection",
@@ -1588,44 +2269,71 @@ function render(t){
   }
 
   const labels=labelOpacityAt(t);
-  map.getSource("labels").setData({type:"FeatureCollection",
-    features:[...labels.values()].map(({place,opacity,current})=>({type:"Feature",
-      properties:{icon:labelIcon(place),opacity,
-                  scale:options.labelSize*(current?1.18:1)},
-      geometry:{type:"Point",coordinates:[place.lng,place.lat]}}))});
+  const labelKey=[...labels.values()]
+    .map(l=>l.place.name+l.opacity.toFixed(2)+(l.current?"*":"")).join("|")+
+    options.labelSize+options.showFlag+options.theme;
+  if (labelKey!==render._labelKey){
+    render._labelKey=labelKey;
+    map.getSource("labels").setData({type:"FeatureCollection",
+      features:[...labels.values()].map(({place,opacity,current})=>({type:"Feature",
+        properties:{icon:labelIcon(place),opacity,
+                    scale:options.labelSize*(current?1.18:1)},
+        geometry:{type:"Point",coordinates:[place.lng,place.lat]}}))});
+  }
 
+  let tkFrom="—",tkTo="—",tkDate="—",tkDist="—";
+  const totalKm=Math.round(legs.reduce((a,l)=>a+l.dist,0)).toLocaleString()+" km";
   if (seg.type==="travel"){
     const l=legs[seg.leg];
     if (l.mode!=="none"){
       const p=legPointAt(l,e), ahead=legPointAt(l,Math.min(1,e+0.02));
-      map.getSource("vehicle").setData({type:"FeatureCollection",features:[
-        {type:"Feature",
-         properties:{icon:"veh-"+l.mode,
-                     // pictogram nose points up (north); icon-rotation-alignment
-                     // is "map", so rotating by the bearing itself points the
-                     // nose along the direction of travel. (The old -90 was a
-                     // leftover offset for the previous emoji icon.)
-                     bearing:l.mode==="plane" ? bearing(p,ahead) : 0},
-         geometry:{type:"Point",coordinates:[p.lng,p.lat]}}]});
-    } else {
+      const brg=l.mode==="plane" ? bearing(p,ahead) : 0;
+      const vehKey=l.mode+":"+p.lng.toFixed(4)+","+p.lat.toFixed(4)+":"+brg.toFixed(1);
+      if (vehKey!==render._vehKey){
+        render._vehKey=vehKey;
+        map.getSource("vehicle").setData({type:"FeatureCollection",features:[
+          {type:"Feature",
+           properties:{icon:"veh-"+l.mode,
+                       // Lucide plane is rotated nose-up in the icon image;
+                       // icon-rotation-alignment is "map", so rotating by the
+                       // bearing points the nose along the direction of travel.
+                       bearing:brg},
+           geometry:{type:"Point",coordinates:[p.lng,p.lat]}}]});
+      }
+    } else if (render._vehKey!=="none"){
+      render._vehKey="none";
       map.getSource("vehicle").setData({type:"FeatureCollection",features:[]});
     }
     currentLabel=`${l.from.name} → ${l.to.name}　${Math.round(l.dist).toLocaleString()} km`;
     currentComment="";
     currentDate=formatDate(l.to.date||l.from.date);
+    tkFrom=l.from.name; tkTo=l.to.name;
+    tkDate=currentDate||"—";
+    tkDist=Math.round(l.dist).toLocaleString()+" km";
   } else {
-    map.getSource("vehicle").setData({type:"FeatureCollection",features:[]});
+    if (render._vehKey!=="none"){
+      render._vehKey="none";
+      map.getSource("vehicle").setData({type:"FeatureCollection",features:[]});
+    }
     const p=route[seg.place];
     currentLabel=seg.type==="outro" ? "旅のまとめ"
       : `${p.name}${p.country?" · "+p.country:""}`;
     currentComment=seg.type==="pause" ? (p.comment||"") : "";
     currentDate=seg.type==="outro" ? "" : formatDate(p.date);
+    if (seg.type==="pause"){
+      const next=route[seg.place+1], leg=legs[seg.place];
+      tkFrom=p.name; tkTo=next?next.name:"—";
+      tkDate=currentDate||"—";
+      tkDist=leg?Math.round(leg.dist).toLocaleString()+" km":totalKm;
+    } else { // intro / outro: whole journey as one ticket
+      tkFrom=route[0].name; tkTo=route[route.length-1].name;
+      tkDate=dateRangeText()||"—"; tkDist=totalKm;
+    }
   }
-  $("nowPlace").textContent=currentLabel;
-  $("nowComment").textContent=currentComment;
-  const dateBar=$("dateBar");
-  dateBar.textContent=currentDate;
-  dateBar.classList.toggle("show",!!currentDate && seg.type!=="intro");
+  if (exportMode) return; // composite reads currentLabel/currentDate directly
+  setText("tkFrom",tkFrom); setText("tkTo",tkTo);
+  setText("tkDate",tkDate); setText("tkDist",tkDist);
+  setText("nowComment",currentComment);
   if (seg.type!=="outro") outroDismissed=false;
   $("titleOverlay").style.display=seg.type==="intro"?"flex":"none";
   $("titleOverlay").style.opacity=seg.type==="intro"?String(clamp(1.4-local*1.4,0,1)):"0";
@@ -1633,7 +2341,7 @@ function render(t){
   // segment type, so closing the card never affects the exported video.
   $("outro").style.display=(seg.type==="outro" && !outroDismissed)?"flex":"none";
   $("seek").value=String(Math.round(1000*t/totalMs));
-  $("clock").textContent=`${(t/1000).toFixed(1)} / ${(totalMs/1000).toFixed(1)}s`;
+  setText("clock",`${(t/1000).toFixed(1)} / ${(totalMs/1000).toFixed(1)}s`);
 }
 
 let outroDismissed=false;
@@ -1659,16 +2367,17 @@ function frame(now){
 function startPlayback(fromStart){
   if (fromStart||playhead>=totalMs) playhead=0;
   playing=true; lastFrame=null;
-  $("playBtn").textContent="❚❚";
+  setPlayIcon(true);
   const music=$("music");
   if (music.src){ music.currentTime=playhead/1000; music.play().catch(()=>{}); }
   requestAnimationFrame(frame);
 }
 function stopPlayback(){
   playing=false; lastFrame=null;
-  $("playBtn").textContent="▶";
+  setPlayIcon(false);
   $("music").pause();
 }
+setPlayIcon(false);
 $("playBtn").addEventListener("click",()=>playing?stopPlayback():startPlayback(false));
 $("seek").addEventListener("input",e=>{
   stopPlayback(); playhead=totalMs*Number(e.target.value)/1000; render(playhead);
@@ -1708,6 +2417,264 @@ $("shareBtn").addEventListener("click",async()=>{
   setTimeout(()=>$("shareBtn").textContent="リンクをコピー",2500);
 });
 
+// ---------- passport page ----------
+// A separate view (not part of the video): one generic, refined line-design
+// stamp per visited country, like a passport page. Deliberately NOT a copy
+// of any official immigration stamp artwork.
+const STAMP_SHAPES=["rect","oval","circle","diamond","triangle"];
+const STAMP_INKS=["#b7372f","#2b4c9b","#1f7a4d","#6b3fa0","#3a332a","#0f6f6a"];
+function hashStr(s){
+  let h=7; for (let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0;
+  return h;
+}
+
+// One small line motif per country — a landmark reduced to a few strokes,
+// same ink and weight as the stamp text, slightly lighter so it never
+// crowds the words. Hand-authored geometric paths on a 24x24 grid (not
+// copies of any official stamp artwork). Unknown countries get a globe.
+const COUNTRY_MOTIFS={
+  japan:["M3.5 5.5c5.7 1.2 11.3 1.2 17 0","M5 10h14","M7.5 7v12","M16.5 7v12","M5.5 19h4","M14.5 19h4","M12 6.2V10"],
+  uk:["M9 21V8l3-5 3 5v13","M7 21h10","M12 3v1.6","M9.8 11a2.2 2.2 0 1 0 4.4 0 2.2 2.2 0 1 0-4.4 0","M10.8 21v-3h2.4v3"],
+  france:["M12 3l4.5 18","M12 3L7.5 21","M10.8 7.5h2.4","M9.2 12h5.6","M8.2 16.5h7.6","M7.5 21c1.5-2 3-3 4.5-3s3 1 4.5 3"],
+  uae:["M12 2v19","M12 6l3 15","M12 6L9 21","M7 21h10","M10.5 12h3","M9.8 16h4.4"],
+  sweden:["M4 17L3 8l5.5 4L12 5l3.5 7L21 8l-1 9z","M4.5 20.5h15","M3 5h.01","M12 2.5h.01","M21 5h.01"],
+  finland:["M12 3l4.5 7h-3l4 6H6.5l4-6h-3z","M12 16v5"],
+  belgium:["M10 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0","M4 11a2 2 0 1 0 4 0 2 2 0 1 0-4 0","M16 11a2 2 0 1 0 4 0 2 2 0 1 0-4 0","M10 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0","M10.4 12.2a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0","M10.5 6.2L7.5 9.5","M13.5 6.2l3 3.3","M8 11h2.4","M13.6 11H16","M10.8 12.3L11 15","M13.2 12.3L13 15","M12 19v2","M9 21h6"],
+  germany:["M4 9h16","M5 9v10","M9 9v10","M12 9v10","M15 9v10","M19 9v10","M3 19h18","M8 6h8","M12 3v3"],
+  italy:["M4 8c0-1.7 3.6-3 8-3s8 1.3 8 3v8c0 1.7-3.6 3-8 3s-8-1.3-8-3z","M4 8c0 1.7 3.6 3 8 3s8-1.3 8-3","M7.5 18.5v-3.5","M12 19v-4","M16.5 18.5v-3.5"],
+  spain:["M5 21V11l1.8-5L8.6 11v10","M10.2 21V9L12 3l1.8 6v12","M15.4 21V11l1.8-5L19 11v10","M3.5 21h17"],
+  netherlands:["M12 9L5.5 3.5","M12 9l6.5-5.5","M12 9L6 14","M12 9l6 5","M9.5 21l1-9h3l1 9","M8 21h8","M10.8 21v-3h2.4v3"],
+  switzerland:["M3 19l6-10 3.5 5L15 9l6 10z","M7.8 11l1.2-1.2L10.2 11"],
+  austria:["M9 18V6l10-2v11","M4 18a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0","M14 15a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"],
+  greece:["M4 8l8-4 8 4","M4 8h16","M6 8v9","M10 8v9","M14 8v9","M18 8v9","M5 17h14","M3.5 20h17"],
+  portugal:["M5 5h14v11H5z","M5 10h14","M9 5v5","M15 5v5","M9 5l3-2.5L15 5","M6.4 19a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0","M14.4 19a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0"],
+  ireland:["M9 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0","M4.5 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0","M13.5 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0","M12 13c0 4-1 6-3 8"],
+  iceland:["M3 19l7-11 4 6 2.5-3L21 19z","M5 5c4-2 10-2 14 0"],
+  norway:["M3 18l5-9 3 4 3-6 7 11","M3 21c3-1.5 6-1.5 9 0s6 1.5 9 0"],
+  denmark:["M3 15h18","M6 15V7","M18 15V7","M6 7c4 3 8 3 12 0","M9 9.5V15","M12 10v5","M15 9.5V15","M4 19c2.7-1.3 5.3-1.3 8 0s5.3 1.3 8 0"],
+  usa:["M12 3c1.8 2.2 2.4 3.8 1.4 5.6-.7 1.3-2.1 1.7-3 .8C9.2 8.2 10 5.4 12 3z","M10.5 12h3l-.6 4h-1.8z","M12 16v4","M9 20h6"],
+  canada:["M12 3l1.8 4 3.2-2-1 4 3.5-.5-2.5 3.5 2.5 1-4 1.5.8 3.5-3-1.8L12 21l-1.3-3.8-3 1.8.8-3.5-4-1.5 2.5-1L4.5 8.5 8 9 7 5l3.2 2z"],
+  australia:["M5 19c0-6 2-10 6-13-1 5-1 9 1 13","M11 19c.5-5 2.5-8.5 6-11-.8 4-.5 7.5 1 11","M3.5 19h17","M5 21.5h14"],
+  newzealand:["M12 21C12 14 12 8 14 3","M12.2 17l-5-2","M12.2 13.5l-5.5-2.5","M12.5 10L7 7","M13 6.5L8.5 4","M12.2 15l4.5-2","M12.5 11.5L17 9","M13.2 8l4-2.5"],
+  korea:["M3 10c3-1 6-3 9-6 3 3 6 5 9 6-3-.8-6-1.2-9-1.2S6 9.2 3 10z","M6 12v7","M18 12v7","M9.5 19v-4h5v4","M4.5 19h15"],
+  taiwan:["M10 21l.8-14h2.4L14 21","M9 21h6","M9.8 16h4.4","M10.1 12h3.8","M10.4 8h3.2","M12 7V3.5"],
+  thailand:["M12 3l2.5 7h-5z","M5 13l7-3 7 3","M7 21v-8","M17 21v-8","M5 21h14","M10 21v-4h4v4"],
+  vietnam:["M3 14c3-5 6-8 9-8s6 3 9 8","M3 14h18","M8 14c1.3 1.8 2.7 2.7 4 2.7s2.7-.9 4-2.7"],
+  singapore:["M6 21V8","M10 21V8","M14 21V8","M18 21V8","M4 8c5-2.5 11-2.5 16 0","M4 21h16"],
+  malaysia:["M8 21V7l1.5-3L11 7v14","M13 21V7l1.5-3L16 7v14","M11 13h2","M6 21h12"],
+  indonesia:["M10 21V6l-3 2v13","M14 21V6l3 2v13","M7 12h3","M14 12h3","M5 21h14"],
+  india:["M12 4c2.5 2.5 3.5 4.5 3.5 7h-7C8.5 8.5 9.5 6.5 12 4z","M12 4V2.5","M6 21v-7h12v7","M4 21h16","M10 21v-4a2 2 0 0 1 4 0v4","M4.5 21v-9","M19.5 21v-9"],
+  egypt:["M12 5l9 14H3z","M12 5L9 19","M7.2 14h9.6"],
+  turkey:["M7 13a5 5 0 0 1 10 0","M5 21v-8h14v8","M12 8V4","M10.5 4h3","M3.5 21V9","M20.5 21V9","M10 21v-4a2 2 0 0 1 4 0v4"],
+  morocco:["M6 21V11a6 6 0 0 1 12 0v10","M9.5 21v-9a2.5 2.5 0 0 1 5 0v9","M4 21h16"],
+  southafrica:["M3 18l3-8h12l3 8","M3 18h18","M6 10l2 4","M18 10l-2 4","M16.7 5a1.8 1.8 0 1 0 3.6 0 1.8 1.8 0 1 0-3.6 0"],
+  brazil:["M4 20c2-7 5-11 9-12 4 1 6 5 7 12","M3 20h18","M3 6l10 2","M8 7.6v1.9","M6.8 9.5h2.4v2H6.8z"],
+  peru:["M4 20h5v-3h4v-3h7","M13 14l3-6 4 6","M16 8l1.5 3"],
+  mexico:["M4 20h16","M6.5 20v-3.5h11V20","M9 16.5v-3.5h6v3.5","M10.5 13V9.5h3V13","M12 9.5V20"],
+  china:["M5 8l7-3 7 3","M6.5 13l5.5-2.5L17.5 13","M8 18l4-2 4 2","M9 8v10","M15 8v10","M12 5V3","M7 21h10"],
+  hongkong:["M4 21V10h4v11","M8 21V6h4v15","M12 21v-9h4v9","M16 21V8h4v13","M10 10h.01","M10 14h.01","M18 12h.01"],
+  philippines:["M8.5 12a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0","M12 3v3","M12 18v3","M3 12h3","M18 12h3","M5.6 5.6l2.1 2.1","M16.3 16.3l2.1 2.1","M18.4 5.6l-2.1 2.1","M7.7 16.3l-2.1 2.1"],
+  globe:["M3.5 12a8.5 8.5 0 1 0 17 0 8.5 8.5 0 1 0-17 0","M12 3.5c2.8 2.4 2.8 14.6 0 17","M12 3.5c-2.8 2.4-2.8 14.6 0 17","M3.8 9h16.4","M3.8 15h16.4"]
+};
+const MOTIF_ALIASES={
+  "japan":"japan","日本":"japan",
+  "united kingdom":"uk","uk":"uk","great britain":"uk","england":"uk","scotland":"uk","wales":"uk","イギリス":"uk","英国":"uk",
+  "france":"france","フランス":"france",
+  "united arab emirates":"uae","uae":"uae","アラブ首長国連邦":"uae",
+  "sweden":"sweden","スウェーデン":"sweden",
+  "finland":"finland","フィンランド":"finland",
+  "belgium":"belgium","ベルギー":"belgium",
+  "germany":"germany","deutschland":"germany","ドイツ":"germany",
+  "italy":"italy","italia":"italy","イタリア":"italy",
+  "spain":"spain","españa":"spain","スペイン":"spain",
+  "netherlands":"netherlands","holland":"netherlands","オランダ":"netherlands",
+  "switzerland":"switzerland","スイス":"switzerland",
+  "austria":"austria","オーストリア":"austria",
+  "greece":"greece","ギリシャ":"greece",
+  "portugal":"portugal","ポルトガル":"portugal",
+  "ireland":"ireland","アイルランド":"ireland",
+  "iceland":"iceland","アイスランド":"iceland",
+  "norway":"norway","ノルウェー":"norway",
+  "denmark":"denmark","デンマーク":"denmark",
+  "united states":"usa","united states of america":"usa","usa":"usa","america":"usa","アメリカ":"usa","米国":"usa",
+  "canada":"canada","カナダ":"canada",
+  "australia":"australia","オーストラリア":"australia",
+  "new zealand":"newzealand","ニュージーランド":"newzealand",
+  "south korea":"korea","korea":"korea","韓国":"korea",
+  "taiwan":"taiwan","台湾":"taiwan",
+  "thailand":"thailand","タイ":"thailand",
+  "vietnam":"vietnam","ベトナム":"vietnam",
+  "singapore":"singapore","シンガポール":"singapore",
+  "malaysia":"malaysia","マレーシア":"malaysia",
+  "indonesia":"indonesia","インドネシア":"indonesia",
+  "india":"india","インド":"india",
+  "egypt":"egypt","エジプト":"egypt",
+  "turkey":"turkey","türkiye":"turkey","トルコ":"turkey",
+  "morocco":"morocco","モロッコ":"morocco",
+  "south africa":"southafrica","南アフリカ":"southafrica",
+  "brazil":"brazil","ブラジル":"brazil",
+  "peru":"peru","ペルー":"peru",
+  "mexico":"mexico","メキシコ":"mexico",
+  "china":"china","中国":"china",
+  "hong kong":"hongkong","香港":"hongkong",
+  "philippines":"philippines","フィリピン":"philippines"
+};
+function motifForCountry(country){
+  const key=MOTIF_ALIASES[String(country||"").trim().toLowerCase()];
+  return COUNTRY_MOTIFS[key] || COUNTRY_MOTIFS.globe;
+}
+function motifSvg(paths){
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" `+
+    `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">`+
+    paths.map(d=>`<path d="${d}"/>`).join("")+`</svg>`;
+}
+// Same path data on canvas (PNG export), via Path2D.
+function drawMotifPaths(x,paths,cx,cy,size,ink){
+  x.save();
+  x.translate(cx,cy); x.scale(size/24,size/24); x.translate(-12,-12);
+  x.strokeStyle=ink; x.lineWidth=1.6; x.lineCap="round"; x.lineJoin="round";
+  x.globalAlpha*=0.8;
+  for (const d of paths) x.stroke(new Path2D(d));
+  x.restore();
+}
+function passportData(){
+  // group stops by country in first-visit order; cities + first date kept.
+  // Stops without a country (old data) group under their place name and can
+  // be fixed via the place editor's country field.
+  const byCountry=new Map();
+  route.forEach((p,i)=>{
+    const country=(p.country||"").trim();
+    const key=(country||p.name).toLowerCase();
+    if (!byCountry.has(key)){
+      byCountry.set(key,{country:country||p.name,known:!!country,
+        cities:[],date:"",flag:p.flag||""});
+    }
+    const rec=byCountry.get(key);
+    if (!rec.cities.includes(p.name)) rec.cities.push(p.name);
+    if (p.date && (!rec.date || p.date<rec.date)) rec.date=p.date;
+    if (!rec.flag && p.flag) rec.flag=p.flag;
+  });
+  return [...byCountry.values()].map((rec,i)=>{
+    const h=hashStr(rec.country.toLowerCase());
+    return {...rec, motifPaths:motifForCountry(rec.country),
+      // index offsets keep neighbouring stamps varied in shape and ink
+      shape:STAMP_SHAPES[(h+i)%STAMP_SHAPES.length],
+      ink:STAMP_INKS[((h>>>3)+i*2)%STAMP_INKS.length],
+      rot:((h>>>5)%13)-6,
+      dy:((h>>>7)%17)-8};
+  });
+}
+function stampDateText(iso){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||"");
+  return m ? `${Number(m[3])} ${MONTHS[Number(m[2])-1].slice(0,3)} ${m[1]}` : "";
+}
+function renderPassport(){
+  const data=passportData(), s=stats();
+  $("passportCount").textContent=
+    `${data.filter(d=>d.known).length} COUNTRIES · ${s.places} PLACES · ${s.km.toLocaleString()} KM`;
+  $("passportStamps").innerHTML=data.map(d=>{
+    const frame=d.shape==="triangle"
+      ? `<svg class="frame" viewBox="0 0 208 168" fill="none" stroke="currentColor" aria-hidden="true">`+
+        `<polygon points="104,5 203,163 5,163" stroke-width="2.6" stroke-linejoin="round"/>`+
+        `<polygon points="104,22 187,155 21,155" stroke-width="1.4" stroke-linejoin="round"/></svg>`
+      : d.shape==="diamond"
+      ? `<svg class="frame" viewBox="0 0 196 196" fill="none" stroke="currentColor" aria-hidden="true">`+
+        `<polygon points="98,4 192,98 98,192 4,98" stroke-width="2.6" stroke-linejoin="round"/>`+
+        `<polygon points="98,20 176,98 98,176 20,98" stroke-width="1.4" stroke-linejoin="round"/></svg>`
+      : "";
+    return `<div class="pp-stamp shape-${d.shape}" style="color:${d.ink};`+
+      `transform:rotate(${d.rot}deg) translateY(${d.dy}px)">`+
+      frame+
+      `<div class="in">`+
+      `<div class="motif">${motifSvg(d.motifPaths)}</div>`+
+      `<div class="country">${esc(d.country)}</div>`+
+      `<div class="cities">${esc(d.cities.join(" · "))}</div>`+
+      `<div class="arr">ARRIVAL</div>`+
+      (d.date?`<div class="dt">${esc(stampDateText(d.date))}</div>`:"")+
+      `</div></div>`;
+  }).join("");
+}
+$("passportBtn").addEventListener("click",()=>{
+  renderPassport();
+  $("passportView").classList.add("open");
+  $("passportView").scrollTop=0;
+});
+$("passportCloseBtn").addEventListener("click",()=>
+  $("passportView").classList.remove("open"));
+// PNG export: redraw the passport page on an A4-ratio canvas, reusing the
+// same stamp data, shapes, inks and line-icon paths as the screen view.
+function drawStampCanvasShape(x,d,cx,cy,w,h){
+  x.save();
+  x.translate(cx,cy); x.rotate(d.rot*Math.PI/180);
+  x.strokeStyle=d.ink; x.fillStyle=d.ink; x.globalAlpha=0.92;
+  const frame=(inset,lw)=>{
+    x.lineWidth=lw; x.beginPath();
+    const W=w-inset*2,H=h-inset*2;
+    if (d.shape==="oval"||d.shape==="circle") x.ellipse(0,0,W/2,H/2,0,0,Math.PI*2);
+    else if (d.shape==="diamond"){
+      x.moveTo(0,-H/2); x.lineTo(W/2,0); x.lineTo(0,H/2); x.lineTo(-W/2,0);
+      x.closePath();
+    } else if (d.shape==="triangle"){
+      x.moveTo(0,-H/2); x.lineTo(W/2,H/2); x.lineTo(-W/2,H/2); x.closePath();
+    } else x.roundRect(-W/2,-H/2,W,H,12);
+    x.stroke();
+  };
+  frame(0,4.4); frame(11,2.2);
+  const textY=d.shape==="triangle" ? h*0.16 : 0;
+  drawMotifPaths(x,d.motifPaths,0,textY-58,46,d.ink);
+  x.textAlign="center";
+  x.font=`700 30px ${fontSet().display}`;
+  x.fillText(d.country.toUpperCase(),0,textY-8,w-56);
+  x.font=`700 16px ${fontSet().body}`;
+  x.fillText(d.cities.join(" · ").toUpperCase(),0,textY+22,w-64);
+  x.font=`700 13px ${fontSet().body}`;
+  letterspaced(x,"ARRIVAL",0,textY+48,6);
+  if (d.date){
+    x.font=`700 17px ${fontSet().body}`;
+    letterspaced(x,stampDateText(d.date),0,textY+76,4);
+  }
+  x.restore();
+}
+async function exportPassportPNG(){
+  try { await document.fonts.ready; } catch(e){}
+  const data=passportData(), th=theme(), s=stats();
+  const W=1240, cols=3;
+  const rows=Math.ceil(data.length/cols);
+  const H=Math.max(900,340+rows*300+90);
+  const c=document.createElement("canvas"); c.width=W; c.height=H;
+  const x=c.getContext("2d");
+  x.fillStyle=th.paper; x.fillRect(0,0,W,H);
+  // guilloche-ish concentric rings, very faint
+  x.strokeStyle=th.hair; x.lineWidth=1;
+  for (const [gx,gy] of [[220,200],[W-220,H-200],[W/2,H/2]]){
+    for (let r=40;r<520;r+=34){
+      x.beginPath(); x.arc(gx,gy,r,0,Math.PI*2); x.stroke();
+    }
+  }
+  x.textAlign="left"; x.fillStyle=th.accent;
+  x.font=`700 17px ${fontSet().body}`;
+  letterspaced(x,"TRAVEL RECORD",70+150,84,7);
+  x.fillStyle=th.primary; x.font=`700 64px ${fontSet().display}`;
+  x.fillText("PASSPORT",66,152);
+  x.fillStyle=th.inkSoft; x.font=`700 19px ${fontSet().body}`;
+  x.fillText(`${data.filter(d=>d.known).length} COUNTRIES · ${s.places} PLACES · `+
+             `${s.km.toLocaleString()} KM`,70,196);
+  x.strokeStyle=th.primary; x.lineWidth=3;
+  x.beginPath(); x.moveTo(66,224); x.lineTo(W-66,224); x.stroke();
+  data.forEach((d,i)=>{
+    const cx=W*(0.5+(i%cols))/cols + ((hashStr(d.country)>>>4)%25)-12;
+    const cy=400+Math.floor(i/cols)*300+d.dy*1.4;
+    const w=d.shape==="circle"||d.shape==="diamond" ? 272 : 330;
+    const h=d.shape==="circle"||d.shape==="diamond" ? 272 : 232;
+    drawStampCanvasShape(x,d,cx,cy,w,h);
+  });
+  x.textAlign="center"; x.fillStyle=th.inkSoft;
+  x.font=`${15}px ${fontSet().body}`;
+  x.fillText(options.title||"My Trip",W/2,H-42);
+  c.toBlob(blob=>{ if (blob) downloadBlob(blob,"passport.png"); },"image/png");
+}
+$("passportPngBtn").addEventListener("click",exportPassportPNG);
+
 // ---------- composite frame (shared by MP4 / WebM export) ----------
 let composite=null, compositeCtx=null;
 function exportSize(){
@@ -1725,35 +2692,44 @@ function letterspaced(x,text,cx,y,spacing){
   [...text].forEach((ch,i)=>{ x.fillText(ch,px,y); px+=widths[i]+spacing; });
   x.textAlign=prevAlign;
 }
+let compositeCache={};
 function drawComposite(){
   const {w:W,h:H}=exportSize(), x=compositeCtx, src=map.getCanvas();
-  const u=Math.min(W,H)/720;
-  const SERIF='Fraunces,"Shippori Mincho",Georgia,serif';
-  const GROT='"Space Grotesk","Hiragino Sans",sans-serif';
-  x.fillStyle="#101a14"; x.fillRect(0,0,W,H);
+  const u=Math.min(W,H)/720, th=theme();
+  const SERIF=fontSet().display, GROT=fontSet().body;
+  x.fillStyle=th.bg; x.fillRect(0,0,W,H);
   const scale=Math.max(W/src.width,H/src.height);
   const w=src.width*scale,h=src.height*scale;
   x.drawImage(src,(W-w)/2,(H-h)/2,w,h);
-  // warm vignette so the globe sits with the paper UI
-  const vg=x.createRadialGradient(W/2,H/2,Math.min(W,H)*0.42,W/2,H/2,Math.max(W,H)*0.78);
-  vg.addColorStop(0,"rgba(20,40,26,0)");
-  vg.addColorStop(1,"rgba(13,26,18,0.42)");
-  x.fillStyle=vg; x.fillRect(0,0,W,H);
+  // vignette + bottom gradient are static per size/theme: cache them
+  // instead of allocating gradients every frame.
+  const cacheKey=W+"x"+H+options.theme;
+  if (compositeCache.key!==cacheKey){
+    const vg=x.createRadialGradient(W/2,H/2,Math.min(W,H)*0.42,W/2,H/2,Math.max(W,H)*0.78);
+    vg.addColorStop(0,hexToRgba(th.bg,0));
+    vg.addColorStop(1,hexToRgba(th.bg,0.42));
+    const stripH=190*u;
+    const grad=x.createLinearGradient(0,H-stripH-80*u,0,H);
+    grad.addColorStop(0,hexToRgba(th.bg,0));
+    grad.addColorStop(1,hexToRgba(th.bg,0.80));
+    compositeCache={key:cacheKey,vg,grad,stripH};
+  }
+  x.fillStyle=compositeCache.vg; x.fillRect(0,0,W,H);
   const seg=segmentAt(playhead);
   x.textAlign="center";
   if (seg.type==="intro"){
     const local=clamp((playhead-seg.start)/seg.dur,0,1);
     x.globalAlpha=clamp(1.4-local*1.4,0,1);
     x.shadowColor="rgba(0,0,0,.85)"; x.shadowBlur=22*u;
-    x.fillStyle="#f0c9a8"; x.font=`700 ${Math.round(21*u)}px ${GROT}`;
+    x.fillStyle=th.onDarkSoft; x.font=`700 ${Math.round(21*u)}px ${GROT}`;
     letterspaced(x,"A JOURNEY, REMEMBERED",W/2,H/2-92*u,9*u);
-    x.fillStyle="#fdf6e7"; x.font=`640 ${Math.round(84*u)}px ${SERIF}`;
+    x.fillStyle=th.onDark; x.font=`640 ${Math.round(84*u)}px ${SERIF}`;
     x.fillText(options.title||"My Trip",W/2,H/2,W-56*u);
     x.shadowBlur=0;
-    x.fillStyle="#c73e2e"; x.fillRect(W/2-42*u,H/2+34*u,84*u,4*u);
+    x.fillStyle=th.accent; x.fillRect(W/2-42*u,H/2+34*u,84*u,4*u);
     const dr=dateRangeText();
     if (dr){
-      x.fillStyle="#fdf6e7"; x.font=`700 ${Math.round(21*u)}px ${GROT}`;
+      x.fillStyle=th.onDark; x.font=`700 ${Math.round(21*u)}px ${GROT}`;
       x.shadowColor="rgba(0,0,0,.85)"; x.shadowBlur=14*u;
       letterspaced(x,dr,W/2,H/2+82*u,7*u);
       x.shadowBlur=0;
@@ -1761,56 +2737,149 @@ function drawComposite(){
     x.globalAlpha=1;
   }
   if (seg.type==="outro"){
-    const s=stats(), cardW=Math.min(W-64*u,760*u), cardH=300*u;
-    const cx=W/2, top=H-170*u-cardH;
-    x.fillStyle="rgba(13,26,18,.35)";
-    x.fillRect(cx-cardW/2+10*u,top+10*u,cardW,cardH);
-    x.fillStyle="#f3ead8"; x.fillRect(cx-cardW/2,top,cardW,cardH);
-    x.strokeStyle="#14452f"; x.lineWidth=2.4*u;
-    x.strokeRect(cx-cardW/2,top,cardW,cardH);
-    x.fillStyle="#c73e2e"; x.font=`700 ${Math.round(17*u)}px ${GROT}`;
-    letterspaced(x,"THE JOURNEY IN NUMBERS",cx,top+44*u,6*u);
-    const cols=[[s.places,"PLACES"],[s.legs,"LEGS"],
-                [s.countries,"COUNTRIES"],[s.km.toLocaleString(),"KM"]];
-    cols.forEach(([v,label],i)=>{
-      const px=cx-cardW/2+cardW*(i+0.5)/4;
-      x.fillStyle="#14452f"; x.font=`650 ${Math.round(52*u)}px ${SERIF}`;
-      x.fillText(String(v),px,top+118*u,cardW/4-8*u);
-      x.fillStyle="#6b6151"; x.font=`700 ${Math.round(15*u)}px ${GROT}`;
-      letterspaced(x,label,px,top+146*u,4*u);
+    // Outro as a simple boarding ticket, matching the preview card:
+    // BOARDING PASS, journey title, date range (only when dates are set),
+    // PLACES / LEGS / COUNTRIES / DISTANCE, credit, then a perforated stub
+    // along the bottom with barcode + serial. Layout is computed from the
+    // frame size in u units (u = min(W,H)/720), stacking top to bottom,
+    // so nothing overlaps at 720x1280, 1280x720 or 720x720.
+    const {serial,fields,dateText}=outroFields();
+    const cardW=Math.min(W-64*u,640*u), pad=34*u, innerW=cardW-pad*2;
+    // credit wraps to at most two lines within the card
+    x.font=`${Math.round(13*u)}px ${GROT}`;
+    const creditWords=creditLine().split(" "), creditLines=[""];
+    creditWords.forEach(w=>{
+      const trial=creditLines[creditLines.length-1]
+        ? creditLines[creditLines.length-1]+" "+w : w;
+      if (x.measureText(trial).width>innerW && creditLines.length<2)
+        creditLines.push(w);
+      else creditLines[creditLines.length-1]=trial;
     });
-    x.fillStyle="#2a2620"; x.font=`italic 600 ${Math.round(36*u)}px ${SERIF}`;
-    x.fillText(options.title||"My Trip",cx,top+208*u,cardW-40*u);
-    const dr=dateRangeText();
-    if (dr){
-      x.fillStyle="#6b6151"; x.font=`700 ${Math.round(17*u)}px ${GROT}`;
-      letterspaced(x,dr,cx,top+248*u,5*u);
+    const stubH=92*u;
+    const cardH=30*u+44*u+58*u+(dateText?36*u:0)+26*u+22*u+36*u
+               +creditLines.length*20*u+14*u+24*u+stubH;
+    const cx=W/2, left=cx-cardW/2, top=H-196*u-cardH;
+    x.fillStyle="rgba(0,0,0,.35)";
+    x.beginPath(); x.roundRect(left+10*u,top+10*u,cardW,cardH,12*u); x.fill();
+    x.fillStyle=th.paper;
+    x.beginPath(); x.roundRect(left,top,cardW,cardH,12*u); x.fill();
+    x.strokeStyle=th.primary; x.lineWidth=2.4*u; x.stroke();
+    let y=top+30*u;
+    x.textAlign="center";
+    x.fillStyle=th.primary; x.font=`700 ${Math.round(20*u)}px ${GROT}`;
+    letterspaced(x,"BOARDING PASS",cx,y+20*u,7*u);
+    y+=44*u;
+    // journey title, shrunk to fit one line rather than overflowing
+    const journey=options.title||"My Trip";
+    let titleSize=44*u;
+    x.font=`640 ${Math.round(titleSize)}px ${SERIF}`;
+    while (titleSize>24*u && x.measureText(journey).width>innerW){
+      titleSize-=2*u;
+      x.font=`640 ${Math.round(titleSize)}px ${SERIF}`;
     }
+    x.fillStyle=th.ink;
+    x.fillText(journey,cx,y+44*u,innerW);
+    y+=58*u;
+    if (dateText){
+      x.fillStyle=th.inkSoft; x.font=`700 ${Math.round(16*u)}px ${GROT}`;
+      letterspaced(x,dateText,cx,y+16*u,4*u);
+      y+=36*u;
+    }
+    x.strokeStyle=th.hair; x.lineWidth=1.4*u;
+    x.beginPath(); x.moveTo(left+pad,y+13*u); x.lineTo(left+cardW-pad,y+13*u); x.stroke();
+    y+=26*u;
+    fields.forEach(([cap,v],i)=>{
+      const colCx=left+pad+innerW*(i+0.5)/fields.length;
+      x.fillStyle=th.accent; x.font=`700 ${Math.round(12*u)}px ${GROT}`;
+      letterspaced(x,cap,colCx,y+13*u,2*u);
+      x.fillStyle=th.ink; x.font=`700 ${Math.round(24*u)}px ${GROT}`;
+      x.fillText(v,colCx,y+13*u+36*u,innerW/fields.length-10*u);
+    });
+    y+=22*u+36*u;
+    x.fillStyle=th.inkSoft; x.font=`${Math.round(13*u)}px ${GROT}`;
+    creditLines.forEach((line,i)=>{
+      x.fillText(line,cx,y+14*u+i*20*u,innerW);
+    });
+    y+=creditLines.length*20*u+14*u+24*u;
+    // perforated stub strip along the bottom
+    const stubTop=y;
+    x.save();
+    x.strokeStyle=th.hair; x.lineWidth=2*u; x.setLineDash([7*u,7*u]);
+    x.beginPath(); x.moveTo(left+14*u,stubTop); x.lineTo(left+cardW-14*u,stubTop);
+    x.stroke(); x.restore();
+    [left,left+cardW].forEach(nx=>{
+      x.beginPath(); x.arc(nx,stubTop,11*u,0,Math.PI*2);
+      x.fillStyle=th.bg; x.fill();
+      x.strokeStyle=th.primary; x.lineWidth=2*u; x.stroke();
+    });
+    const metaW=196*u, gap=24*u;
+    const barcodeW=innerW-metaW-gap;
+    const bars=barcodeBars(serial);
+    const unit=barcodeW/bars.reduce((a,b)=>a+b,0);
+    let bx=left+pad;
+    x.fillStyle=th.ink;
+    bars.forEach((bw,i)=>{
+      if (i%2===0) x.fillRect(bx,stubTop+23*u,Math.max(1,bw*unit),46*u);
+      bx+=bw*unit;
+    });
+    x.textAlign="right";
+    x.fillStyle=th.inkSoft; x.font=`700 ${Math.round(15*u)}px ${GROT}`;
+    x.fillText("No. "+serial,left+cardW-pad,stubTop+40*u);
+    x.fillStyle=th.accent; x.font=`700 ${Math.round(12*u)}px ${GROT}`;
+    x.fillText("ADMIT ONE JOURNEY",left+cardW-pad,stubTop+64*u,metaW);
+    x.textAlign="center";
   }
-  // bottom editorial block: place, comment, date, credit
-  const stripH=158*u;
-  const grad=x.createLinearGradient(0,H-stripH-70*u,0,H);
-  grad.addColorStop(0,"rgba(13,26,18,0)");
-  grad.addColorStop(1,"rgba(13,26,18,.78)");
-  x.fillStyle=grad; x.fillRect(0,H-stripH-70*u,W,stripH+70*u);
-  x.fillStyle="#fdf6e7";
-  x.font=`620 ${Math.round(40*u)}px ${SERIF}`;
+  // bottom boarding-pass strip: FROM -> TO, DATE / DISTANCE fields.
+  // No credit here: it lives on the intro and outro frames only.
+  const stripH=compositeCache.stripH;
+  x.fillStyle=compositeCache.grad; x.fillRect(0,H-stripH-80*u,W,stripH+80*u);
+  const segNow=seg;
+  let fromName,toName,dateText,distText;
+  if (segNow.type==="travel"){
+    const l=legs[segNow.leg];
+    fromName=l.from.name; toName=l.to.name;
+    dateText=currentDate; distText=Math.round(l.dist).toLocaleString()+" KM";
+  } else if (segNow.type==="pause"){
+    const p=route[segNow.place], next=route[segNow.place+1], leg=legs[segNow.place];
+    fromName=p.name; toName=next?next.name:"—";
+    dateText=currentDate;
+    distText=leg?Math.round(leg.dist).toLocaleString()+" KM":"";
+  } else {
+    fromName=route[0].name; toName=route[route.length-1].name;
+    dateText=dateRangeText();
+    distText=Math.round(legs.reduce((a,l)=>a+l.dist,0)).toLocaleString()+" KM";
+  }
+  const baseY=H-64*u, nameSize=Math.round(42*u);
   x.shadowColor="rgba(0,0,0,.8)"; x.shadowBlur=16*u;
-  x.fillText(currentLabel,W/2,H-(currentComment?118:104)*u,W-44*u);
+  x.textAlign="left";
+  x.fillStyle=th.accent2; x.font=`700 ${Math.round(15*u)}px ${GROT}`;
+  x.fillText("FROM",36*u,baseY-52*u);
+  x.fillText("TO",W/2+26*u,baseY-52*u);
+  x.fillStyle=th.onDark; x.font=`640 ${nameSize}px ${SERIF}`;
+  x.fillText(fromName,36*u,baseY,W/2-96*u);
+  x.fillText(toName,W/2+26*u,baseY,W/2-62*u);
+  x.fillStyle=th.accent; x.font=`640 ${nameSize}px ${SERIF}`;
+  x.textAlign="center"; x.fillText("→",W/2-14*u,baseY);
   x.shadowBlur=0;
+  // DATE / DISTANCE row, with the comment taking the left when present
+  x.textAlign="left";
   if (currentComment){
-    x.font=`500 ${Math.round(25*u)}px "Shippori Mincho",serif`;
-    x.fillStyle="rgba(253,246,231,.92)";
-    x.fillText(currentComment,W/2,H-82*u,W-44*u);
+    x.font=`500 ${Math.round(25*u)}px ${fontSet().jp}`;
+    x.fillStyle=hexToRgba(th.onDark,0.92);
+    x.fillText(currentComment,36*u,H-30*u,W*0.52);
   }
-  if (currentDate && seg.type!=="intro"){
-    x.fillStyle="#f0c9a8"; x.font=`700 ${Math.round(21*u)}px ${GROT}`;
-    letterspaced(x,currentDate,W/2,H-52*u,8*u);
+  if (seg.type==="intro"){
+    x.textAlign="center";
+    x.font=`${Math.round(15*u)}px ${GROT}`;
+    x.fillStyle=hexToRgba(th.onDark,0.72);
+    x.fillText(creditLine(),W/2,H-28*u,W-32*u);
+  } else {
+    x.textAlign="right";
+    x.fillStyle=th.onDarkSoft; x.font=`700 ${Math.round(19*u)}px ${GROT}`;
+    const meta=[dateText,distText].filter(Boolean).join("　·　");
+    if (meta) x.fillText(meta,W-36*u,H-30*u,W*0.62);
   }
-  x.font=`${Math.round(16*u)}px ${GROT}`; x.fillStyle="rgba(253,246,231,.75)";
-  x.fillText("Sentinel-2 cloudless by EOX (CC BY 4.0) · © OpenStreetMap contributors",
-             W/2,H-24*u,W-24*u);
-  x.fillStyle="#c73e2e"; x.fillRect(0,H-6*u,W*playhead/totalMs,6*u);
+  x.fillStyle=th.accent; x.fillRect(0,H-6*u,W*playhead/totalMs,6*u);
 }
 function downloadBlob(blob,name){
   const a=document.createElement("a");
@@ -1829,28 +2898,69 @@ $("exportCancel").addEventListener("click",()=>{
 });
 
 // ---------- MP4 export (WebCodecs + mp4-muxer) ----------
-function waitMapIdle(timeoutMs=380){
+// Speed notes (v4): the old loop waited for map "idle" on EVERY frame
+// (up to 380ms each) and re-sent all GeoJSON + DOM updates per frame.
+// Now: tiles are pre-warmed along the route once, frames only wait when
+// tiles are actually pending (short cap), render() skips DOM in export
+// mode and skips unchanged GeoJSON, the map canvas is sized to the export
+// frame so the composite copy is 1:1, and the encoder keeps several
+// frames in flight with hardware/realtime config when supported.
+function waitTiles(capMs){
+  if (map.areTilesLoaded && map.areTilesLoaded()) return Promise.resolve();
   return new Promise(resolve=>{
     let done=false;
     const fin=()=>{ if(!done){ done=true; resolve(); } };
     map.once("idle",fin);
-    setTimeout(fin,timeoutMs);
+    setTimeout(fin,capMs);
     map.triggerRepaint();
   });
 }
-async function exportMP4(){
-  const {w,h}=exportSize(), fps=Number(options.fps)||30;
-  const bitrate=clamp(Math.round(w*h*fps*0.11),4_000_000,16_000_000);
-  const codecs=["avc1.640028","avc1.64002a","avc1.4d4028","avc1.42001f"];
-  let chosen=null;
-  for (const codec of codecs){
-    try {
-      const support=await VideoEncoder.isConfigSupported(
-        {codec,width:w,height:h,bitrate,framerate:fps});
-      if (support.supported){ chosen=codec; break; }
-    } catch(e){}
+async function prewarmTiles(){
+  // Step the camera through segment keyframes so every tile the export
+  // will need is already in the map's cache before encoding starts.
+  const times=new Set([0,totalMs]);
+  for (const seg of segments){
+    times.add(seg.start+10);
+    times.add((seg.start+seg.end)/2);
+    if (seg.type==="travel"){
+      times.add(seg.start+seg.dur*0.25);
+      times.add(seg.start+seg.dur*0.75);
+    }
   }
-  if (!chosen) throw new Error("H.264エンコーダが使えません");
+  const list=[...times].sort((a,b)=>a-b);
+  const deadline=performance.now()+15000; // never pre-warm forever
+  for (let i=0;i<list.length;i++){
+    if (exportCancelled) return false;
+    playhead=clamp(list[i],0,totalMs);
+    render(playhead);
+    showExport(`準備中… 地図タイルを先読みしています（${i+1} / ${list.length}）`,
+               0.02+0.06*i/list.length);
+    await waitTiles(900);
+    if (performance.now()>deadline) break;
+  }
+  return true;
+}
+async function exportMP4(){
+  const {w,h}=exportSize(), fps=Number(options.fps)||24;
+  const fast=options.exportPreset!=="quality";
+  const bitrate=clamp(Math.round(w*h*fps*0.11),3_000_000,16_000_000);
+  const codecs=["avc1.640028","avc1.64002a","avc1.4d4028","avc1.42001f"];
+  const tweaks=[
+    {hardwareAcceleration:"prefer-hardware",latencyMode:"realtime"},
+    {hardwareAcceleration:"prefer-hardware"},
+    {latencyMode:"realtime"},{}];
+  let chosenConfig=null;
+  outer:
+  for (const tweak of tweaks){
+    for (const codec of codecs){
+      try {
+        const support=await VideoEncoder.isConfigSupported(
+          {codec,width:w,height:h,bitrate,framerate:fps,...tweak});
+        if (support.supported){ chosenConfig=support.config; break outer; }
+      } catch(e){}
+    }
+  }
+  if (!chosenConfig) throw new Error("H.264エンコーダが使えません");
   const {Muxer,ArrayBufferTarget}=await import(
     "https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs");
   const muxer=new Muxer({target:new ArrayBufferTarget(),
@@ -1860,33 +2970,63 @@ async function exportMP4(){
     output:(chunk,meta)=>muxer.addVideoChunk(chunk,meta),
     error:e=>{ encoderError=e; }
   });
-  encoder.configure({codec:chosen,width:w,height:h,bitrate,framerate:fps});
+  encoder.configure(chosenConfig);
   composite=document.createElement("canvas"); composite.width=w; composite.height=h;
   compositeCtx=composite.getContext("2d");
   try { await document.fonts.ready; } catch(e){}
   const frames=Math.ceil(totalMs/1000*fps);
   stopPlayback();
-  for (let i=0;i<frames;i++){
-    if (exportCancelled) break;
-    if (encoderError) throw encoderError;
-    playhead=Math.min(totalMs,i/fps*1000);
-    render(playhead);
-    await waitMapIdle();
-    drawComposite();
-    const vf=new VideoFrame(composite,
-      {timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
-    encoder.encode(vf,{keyFrame:i%(fps*2)===0});
-    vf.close();
-    while (encoder.encodeQueueSize>8) await sleep(10);
-    if (i%5===0 || i===frames-1)
-      showExport(`MP4を書き出し中… ${i+1} / ${frames} フレーム（${w}×${h}, ${fps}fps, 無音）`,i/frames);
+  // Size the map canvas to the export frame (pixelRatio 1) so each
+  // composite copy is ~1:1 instead of downscaling a retina screen canvas.
+  const mapEl=$("map"), canResize=typeof map.setPixelRatio==="function";
+  const prevPixelRatio=window.devicePixelRatio||1;
+  exportMode=true;
+  try {
+    if (canResize){
+      map.setPixelRatio(1);
+      mapEl.style.width=w+"px"; mapEl.style.height=h+"px";
+      map.resize();
+    }
+    if (!await prewarmTiles()){ encoder.close(); return false; }
+    const tileCapMs=fast?70:280;
+    const startedAt=performance.now();
+    for (let i=0;i<frames;i++){
+      if (exportCancelled) break;
+      if (encoderError) throw encoderError;
+      playhead=Math.min(totalMs,i/fps*1000);
+      render(playhead);
+      await waitTiles(tileCapMs);
+      drawComposite();
+      const vf=new VideoFrame(composite,
+        {timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
+      encoder.encode(vf,{keyFrame:i%(fps*2)===0});
+      vf.close();
+      // keep several frames in flight; only stall on real backpressure
+      while (encoder.encodeQueueSize>12) await sleep(5);
+      if (i%10===0 || i===frames-1){
+        const elapsed=(performance.now()-startedAt)/1000;
+        const rate=(i+1)/Math.max(elapsed,0.01);
+        const eta=Math.max(0,(frames-i-1)/rate);
+        showExport(`MP4を書き出し中… ${i+1} / ${frames} フレーム（${w}×${h}, ${fps}fps, 無音）`+
+          `／経過 ${elapsed.toFixed(0)}秒・残り約${eta.toFixed(0)}秒・${rate.toFixed(1)} frames/s`,
+          0.08+0.9*i/frames);
+      }
+    }
+    if (exportCancelled){ encoder.close(); return false; }
+    showExport("MP4を仕上げ中…",0.99);
+    await encoder.flush(); encoder.close();
+    muxer.finalize();
+    downloadBlob(new Blob([muxer.target.buffer],{type:"video/mp4"}),"travel-route.mp4");
+    return true;
+  } finally {
+    exportMode=false;
+    if (canResize){
+      mapEl.style.width=""; mapEl.style.height="";
+      map.setPixelRatio(prevPixelRatio);
+      map.resize();
+    }
+    render._lineKey=null; render._labelKey=null; render._vehKey=null;
   }
-  if (exportCancelled){ encoder.close(); return false; }
-  showExport("MP4を仕上げ中…",0.98);
-  await encoder.flush(); encoder.close();
-  muxer.finalize();
-  downloadBlob(new Blob([muxer.target.buffer],{type:"video/mp4"}),"travel-route.mp4");
-  return true;
 }
 
 // ---------- WebM fallback (MediaRecorder, music mixed in) ----------
